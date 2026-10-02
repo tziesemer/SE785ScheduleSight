@@ -25,5 +25,8 @@
     "@types/jsonwebtoken": "^9.0.9",
     "@types/node": "^22.13.12",
     "typescript": "^5.8.2"
+  },
+  "allowScripts": {
+    "bcrypt@5.1.1": true
   }
 }
