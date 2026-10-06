@@ -1,5 +1,7 @@
-import { type Document, model, Schema } from 'mongoose'
+import { type Document, model, Schema, Types } from 'mongoose'
 import { type Account } from '../@types'
+
+export type ProfileType = 'Worker' | 'Manager' | 'Admin';
 
 interface I extends Document, Account {}
 
@@ -20,12 +22,16 @@ const instance = new Schema<I>(
       type: String,
       required: true,
     },
-    role: {
-      type: String,
-      required: true,
-      enum: ['user', 'admin'],
-      default: 'user',
-    },
+    profileModel: {
+    type: String,
+    enum: ['Worker', 'Manager', 'Admin'],
+    required: false // Optional if an account can exist before a profile is attached
+  },
+    profile: {
+    type: Schema.Types.ObjectId,
+    refPath: 'profileModel',
+    required: false
+  },
   },
   {
     timestamps: true,
@@ -36,4 +42,4 @@ const instance = new Schema<I>(
 // model: 'Account' === collection: 'accounts'
 const modelName = 'Account'
 
-export default model<I>(modelName, instance)
+export const Accounts = model<I>(modelName, instance);
