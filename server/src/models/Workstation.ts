@@ -1,38 +1,37 @@
-import { type Document, model, Schema } from 'mongoose'
-import { type Account } from '../@types'
+import mongoose, { Schema, Document } from 'mongoose';
 
-interface I extends Document, Account {}
+export interface IWorkstation extends Document {
+  name: string;
+  priorityOrder: number;
+  categoryTags: string[];
+  createdAt?: Date;
+  updatedAt?: Date;
+}
 
-const instance = new Schema<I>(
+const WorkstationSchema = new Schema<IWorkstation>(
   {
-    /*
-      document ID is set by default via MongoDB - the next line is deprecated!
-      _id: mongoose.Schema.Types.ObjectId,
-    */
-
-    username: {
+    name: {
       type: String,
-      required: true,
-      lowercase: true,
-      unique: true,
+      required: [true, 'Workstation name is required'],
+      trim: true
     },
-    password: {
-      type: String,
-      required: true,
+    priorityOrder: {
+      type: Number,
+      required: [true, 'Priority order is required'],
+      default: 0
     },
-    role: {
-      type: String,
-      required: true,
-      enum: ['user', 'admin', 'manager'],
-      default: 'user',
-    },
+    categoryTags: {
+      type: [String],
+      default: []
+    }
   },
   {
-    timestamps: true,
+    timestamps: true // Automatically adds and manages createdAt and updatedAt
   }
-)
+);
 
+// Optional: Index priorityOrder if you frequently sort workstations by priority
+WorkstationSchema.index({ priorityOrder: 1 });
 
-const modelName = 'Workstation'
-
-export default model<I>(modelName, instance)
+export const Workstation = mongoose.model<IWorkstation>('Workstation', WorkstationSchema);
+export default Workstation;

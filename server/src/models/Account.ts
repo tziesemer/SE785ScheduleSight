@@ -1,45 +1,56 @@
-import { type Document, model, Schema, Types } from 'mongoose'
-import { type Account } from '../@types'
+import mongoose, { Schema, Document, Types } from 'mongoose';
 
-export type ProfileType = 'Worker' | 'Manager' | 'Admin';
+export type AccountStatus = 'active' | 'inactive' | 'suspended' | 'pending';
+export type AccountType = 'Manager' | 'Worker' | 'Admin';
 
-interface I extends Document, Account {}
+export interface IAccount extends Document {
+  username: string;
+  password: string;
+  accountStatus: AccountStatus | string;
+  accountType: AccountType;
+  profile: Types.ObjectId; // References the Manager, Worker, or Admin document
+  lastLogin?: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
 
-const instance = new Schema<I>(
+const AccountSchema = new Schema<IAccount>(
   {
-    /*
-      document ID is set by default via MongoDB - the next line is deprecated!
-      _id: mongoose.Schema.Types.ObjectId,
-    */
-
     username: {
       type: String,
-      required: true,
-      lowercase: true,
+      required: [true, 'Username is required'],
       unique: true,
+      trim: true,
+      lowercase: true,
+      index: true
     },
     password: {
       type: String,
-      required: true,
+      required: [true, 'Password is required']
     },
-    profileModel: {
-    type: String,
-    enum: ['Worker', 'Manager', 'Admin'],
-    required: false // Optional if an account can exist before a profile is attached
-  },
+    accountStatus: {
+      type: String,
+      required: true,
+      enum: ['active', 'inactive', 'suspended', 'pending'],
+      default: 'active'
+    },
+    accountType: {
+      type: String,
+      required: [true, 'Account type is required'],
+      enum: ['Manager', 'Worker', 'Admin']
+    },
     profile: {
-    type: Schema.Types.ObjectId,
-    refPath: 'profileModel',
-    required: false
+      type: Schema.Types.ObjectId,
+      required: true,
+      refPath: 'accountType' // Tells Mongoose to populate dynamically based on accountType
+    },
+    lastLogin: {
+      type: Date,
+      default: null
+    }
   },
-  },
-  {
-    timestamps: true,
-  }
-)
+  { timestamps: true }
+);
 
-// NOTE! use a singular model name, mongoose automatically creates a collection like so:
-// model: 'Account' === collection: 'accounts'
-const modelName = 'Account'
-
-export const Accounts = model<I>(modelName, instance);
+export const Account = mongoose.model<IAccount>('Account', AccountSchema);
+export default Account;
