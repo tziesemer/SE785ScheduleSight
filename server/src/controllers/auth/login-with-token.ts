@@ -1,13 +1,13 @@
 import { type RequestHandler } from 'express'
 import jwt from '../../utils/jwt'
-import { Accounts } from '../../models/Account'
+import { Account } from '../../models/Account'
 
 const loginWithToken: RequestHandler = async (req, res, next) => {
   try {
     const { uid } = req.auth || {}
 
     // Get account from DB, password is not verified because we're already token-authorized at this point
-    const account = await Accounts.findOne({ _id: uid }).select('-password')
+    const account = await Account.findOne({ _id: uid }).select('-password')
 
     if (!account) {
       return next({
@@ -17,7 +17,7 @@ const loginWithToken: RequestHandler = async (req, res, next) => {
     }
 
     // Generate access token
-    const token = jwt.signToken({ uid: account._id, profileModel: account.profileModel })
+    const token = jwt.signToken({ uid: account._id, profileModel: account.profile })
 
     res.status(200).json({
       message: 'Succesfully got account',
