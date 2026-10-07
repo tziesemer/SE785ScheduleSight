@@ -2,7 +2,7 @@ import { type RequestHandler } from 'express'
 import joi from '../../utils/joi'
 import jwt from '../../utils/jwt'
 import crypt from '../../utils/crypt'
-import { Accounts } from '../../models/Account'
+import { Account } from '../../models/Account'
 
 const login: RequestHandler = async (req, res, next) => {
   try {
@@ -21,7 +21,7 @@ const login: RequestHandler = async (req, res, next) => {
     const { username, password } = req.body
 
     // Get account from DB, and verify existance
-    const account = await Accounts.findOne({ username })
+    const account = await Account.findOne({ username })
 
     if (!account) {
       return next({
@@ -41,7 +41,7 @@ const login: RequestHandler = async (req, res, next) => {
     }
 
     // Generate access token
-    const token = jwt.signToken({ uid: account._id, profileModel: account.profileModel })
+    const token = jwt.signToken({ uid: account._id, profileModel: account.profile })
 
     // Remove password from response data
     const { password: _, ...accountData } = account.toObject()
