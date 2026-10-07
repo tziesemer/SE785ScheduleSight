@@ -119,12 +119,12 @@ export const getWorkers = async (req: Request, res: Response): Promise<void> => 
     if (minHours || maxHours) {
     // Workers with weeklyMinHours >= minHours
         if (minHours !== undefined && minHours !== '') {
-        query.weeklyMinHours = { $gte: Number(minHours) };
+        query.weeklyMinHours = { $lte: Number(minHours) };
         }
 
         // Workers with weeklyMaxHours <= maxHours
         if (maxHours !== undefined && maxHours !== '') {
-        query.weeklyMaxHours = { $lte: Number(maxHours) };
+        query.weeklyMaxHours = { $gte: Number(maxHours) };
         }
     }
 
