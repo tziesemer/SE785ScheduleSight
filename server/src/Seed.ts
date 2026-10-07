@@ -1,8 +1,8 @@
 import dotenv from 'dotenv';
 import mongoose from 'mongoose';
 import bcrypt from 'bcrypt';
-import { Account } from './src/models/Account';
-import { Admin } from './src/models/Profiles';
+import  Account from './models/Account';
+import { Admin } from './models/Profiles';
 
 dotenv.config();
 
