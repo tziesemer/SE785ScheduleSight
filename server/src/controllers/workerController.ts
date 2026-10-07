@@ -117,10 +117,15 @@ export const getWorkers = async (req: Request, res: Response): Promise<void> => 
 
     // Range filter on max allowed hours
     if (minHours || maxHours) {
-    //   query.weeklyMaxHours = {};
-    //   query.weeklyMinHours = {};
-      if (minHours) query.weeklyMinHours.$gte = Number(minHours);
-      if (maxHours) query.weeklyMaxHours.$lte = Number(maxHours);
+    // Workers with weeklyMinHours >= minHours
+        if (minHours !== undefined && minHours !== '') {
+        query.weeklyMinHours = { $gte: Number(minHours) };
+        }
+
+        // Workers with weeklyMaxHours <= maxHours
+        if (maxHours !== undefined && maxHours !== '') {
+        query.weeklyMaxHours = { $lte: Number(maxHours) };
+        }
     }
 
     // Fuzzy text search across name, email, or userID
