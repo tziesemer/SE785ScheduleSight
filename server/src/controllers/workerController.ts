@@ -117,8 +117,8 @@ export const getWorkers = async (req: Request, res: Response): Promise<void> => 
 
     // Range filter on max allowed hours
     if (minHours || maxHours) {
-      query.weeklyMaxHours = {};
-      query.weeklyMinHours = {};
+    //   query.weeklyMaxHours = {};
+    //   query.weeklyMinHours = {};
       if (minHours) query.weeklyMinHours.$gte = Number(minHours);
       if (maxHours) query.weeklyMaxHours.$lte = Number(maxHours);
     }
