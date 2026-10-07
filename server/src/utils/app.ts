@@ -10,7 +10,11 @@ import '../models/shiftAssignment'
 const app = express()
 
 // middlewares
-app.use(cors({ origin: ORIGIN }))
+// Allow all origins during development so teammates aren't blocked:
+app.use(cors({
+  origin: '*', 
+  credentials: true
+}));
 app.use(express.json()) // body parser
 app.use(express.urlencoded({ extended: false })) // url parser
 
