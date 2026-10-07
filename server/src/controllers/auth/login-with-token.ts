@@ -1,6 +1,6 @@
 import { type RequestHandler } from 'express'
 import jwt from '../../utils/jwt'
-import Account from '../../models/Account'
+import { Account } from '../../models/Account'
 
 const loginWithToken: RequestHandler = async (req, res, next) => {
   try {
@@ -17,7 +17,7 @@ const loginWithToken: RequestHandler = async (req, res, next) => {
     }
 
     // Generate access token
-    const token = jwt.signToken({ uid: account._id, role: account.role })
+    const token = jwt.signToken({ uid: account._id, profileModel: account.profile })
 
     res.status(200).json({
       message: 'Succesfully got account',
