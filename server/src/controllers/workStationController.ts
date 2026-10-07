@@ -57,7 +57,7 @@ export const updateWorkstation = async (req: Request, res: Response): Promise<vo
     }
 };
 
-export const deleteWorkstation = async (req: Request, res: Response): Promise<void> {
+export const deleteWorkstation = async (req: Request, res: Response): Promise<void> => {
     try {
         const { id } = req.params;
         const workstation = await Workstation.findByIdAndDelete(id);
