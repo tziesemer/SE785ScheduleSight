@@ -4,6 +4,7 @@ import { createTheme } from "@mui/material/styles";
 
 export const theme = createTheme({
   palette: {
+    mode: "dark",
     background: {
       default: "#121018",
       paper: "#19152a",
