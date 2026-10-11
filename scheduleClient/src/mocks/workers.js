@@ -1,10 +1,9 @@
 // Fake worker data so the Workers screens can be built before
-// Thomas's /api/workers routes exist. Shape matches the Worker
+// /api/workers routes exist. Shape matches the Worker
 // profile model in server/src/models/Profiles.ts.
 //
 // `_id` stands in for the MongoDB id. Per the design doc,
-// GET/PUT/DELETE /api/workers/:id use the *account* id — confirm
-// with Thomas which id the real responses give you.
+// GET/PUT/DELETE /api/workers/:id use the *account* id 
 
 export const mockWorkers = [
   {
@@ -49,6 +48,18 @@ export const mockWorkers = [
     Proficiency: { id: "LVL-1", name: "Basic Assembly" },
     Accomodation: { id: "ACC-0", name: "None" },
   },
-  // TODO (you): add one more worker who is UNDER their weekly minimum,
-  // so you can test the "below minimum" flag on the roster.
+  {
+    _id: "acc-004",
+    userID: "WRK-104",
+    name: "Test Test",
+    email: "test.test@example.com",
+    username: "testt",
+    designation: "Full-time",
+    weeklyMinHours: 40,
+    weeklyMaxHours: 40,
+    currentScheduledHours: 35,
+    workedHours: 14,
+    Proficiency: { id: "LVL-1", name: "Basic Assembly" },
+    Accomodation: { id: "ACC-0", name: "None" },
+  },
 ];

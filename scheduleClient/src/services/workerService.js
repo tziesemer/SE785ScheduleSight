@@ -1,6 +1,6 @@
 // Every call the frontend makes to the Worker API goes through here.
 // Pages never call axios directly; they call these functions. When the
-// backend changes (a URL, a response shape), you fix it in ONE place.
+// backend changes (a URL, a response shape), fix it in ONE place.
 
 import api from "./api";
 import { mockWorkers } from "../mocks/workers";

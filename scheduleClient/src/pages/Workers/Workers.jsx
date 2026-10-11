@@ -7,6 +7,7 @@ import {
   Box,
   Chip,
   CircularProgress,
+  Menu,
   MenuItem,
   Paper,
   Table,
@@ -22,14 +23,13 @@ import {
 import AppButton from "../../components/common/AppButton";
 import { getWorkers } from "../../services/workerService";
 
-// TODO: confirm with Thomas. Requirements say these three; his
-// design doc example uses "Technician".
 const DESIGNATIONS = ["Full-time", "Part-time", "Volunteer"];
 
 // Returns "under", "over", or "ok" for a worker's scheduled hours (DASH-4).
 function getHoursStatus(worker) {
-  // TODO (you): compare worker.currentScheduledHours against
-  // worker.weeklyMinHours and worker.weeklyMaxHours.
+  const hours = worker.currentScheduledHours;
+  if (hours > worker.weeklyMaxHours) return "over";
+  if (hours < worker.weeklyMinHours) return "under";
   return "ok";
 }
 
@@ -80,10 +80,19 @@ function Workers() {
           size="small"
         />
 
-        {/* TODO (you): a second TextField with `select` and label "Designation".
-            Its value/onChange use `designation` / `setDesignation`.
-            First option: <MenuItem value="">All</MenuItem>
-            then one MenuItem per entry in DESIGNATIONS (use .map). */}
+        <TextField
+          select
+          label="Designation"
+          value={designation}
+          onChange={(e) => setDesignation(e.target.value)}
+          size="small"
+          sx={{ minWidth: 160 }}
+        >
+          <MenuItem value="">All</MenuItem>
+          {DESIGNATIONS.map((option) => (
+            <MenuItem key={option} value={option}>{option}</MenuItem>
+          ))}
+        </TextField>
       </Box>
 
       {/* --- results --- */}
@@ -110,23 +119,24 @@ function Workers() {
                   onClick={() => navigate(`/workers/${worker._id}`)}
                 >
                   <TableCell>{worker.name}</TableCell>
-
-                  {/* TODO (you): Designation cell */}
-
-                  {/* TODO (you): Weekly range cell, e.g. "10–24 hrs" */}
+                  <TableCell>{worker.designation}</TableCell>
+                  <TableCell>{worker.weeklyMinHours}-{worker.weeklyMaxHours} hours</TableCell>
 
                   <TableCell>
                     {worker.currentScheduledHours} hrs
-                    {/* TODO (you): if getHoursStatus(worker) isn't "ok",
-                        show a small <Chip> after the hours, e.g.
-                        <Chip label="Over max" color="error" size="small" sx={{ ml: 1 }} />
-                        and a "warning"-colored one for under min. */}
+                    {getHoursStatus(worker) === "over" && <Chip label="Over max" color="error" size="small" sx={{ ml: 1 }} />}
+                    {getHoursStatus(worker) === "under" && <Chip label="Under min" color="warning" size="small" sx={{ ml: 1 }} />}
                   </TableCell>
                 </TableRow>
               ))}
 
-              {/* TODO (you): if workers is empty, show one row that says
-                  "No workers match these filters." (hint: colSpan={4}) */}
+              {workers.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={4} align="center">
+                    No workers match these filters.
+                  </TableCell>
+                </TableRow>
+              )}
             </TableBody>
           </Table>
         </TableContainer>
