@@ -9,15 +9,16 @@ const router = Router();
 // Endpoint: POST /auth/login
 router.post('/login', async (req: Request, res: Response): Promise<void> => {
   try {
-    const { username, password } = req.body; 
+    const { identifier, password } = req.body; 
     // "identifier" can be either username or email from the frontend form
 
-    if (!username || !password) {
+
+    if (!identifier || !password) {
       res.status(400).json({ message: 'Username/Email and password are required.' });
       return;
     }
 
-    const cleanIdentifier = username.trim().toLowerCase();
+    const cleanIdentifier = identifier.trim().toLowerCase();
 
     // 1. Look up the Account by username first
     let account = await Account.findOne({ username: cleanIdentifier }).populate('profile');

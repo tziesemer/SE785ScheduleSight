@@ -5,6 +5,8 @@ import app from './utils/app' // (server)
 import mongo from './utils/mongo' // (database)
 import { PORT } from './constants/index'
 import authRoutes from './routes/auth'
+import workerRoutes from './routes/workerRoutes';
+import workstationRoutes from './routes/workStationRoutes';
 
 const bootstrap = async () => {
   await mongo.connect()
@@ -18,6 +20,8 @@ const bootstrap = async () => {
   })
 
   app.use('/auth', authRoutes)
+  app.use('/api/workers', workerRoutes);
+  app.use('/api/workstations', workstationRoutes);
   // add rest of routes here...
 
   app.listen(PORT, () => {

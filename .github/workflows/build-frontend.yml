@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: './client'
+        working-directory: ./client
     strategy:
       matrix:
         node-version: [20.x]
@@ -26,6 +26,7 @@ jobs:
         with:
           node-version: ${{ matrix.node-version }}
           cache: 'npm'
-          cache-dependency-path: './client/package-lock.json'
-      - run: npm ci
+          cache-dependency-path: 'client/package-lock.json'
+
+      - run: npm ci --verbose
       - run: npm run build
