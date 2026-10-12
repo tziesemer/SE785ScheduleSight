@@ -1,20 +1,17 @@
 import { Button } from "@mui/material";
 
+// Shared button. The color now comes from theme.palette.primary
+// (the orange in theme.js).
 function AppButton(props) {
     return (
         <Button
+            variant="contained"
+            disableElevation
             {...props}
             sx={{
-                borderRadius: "9px",
-                textTransform: "none",
-                fontWeight: 600,
-                background:
-                    "linear-gradient(90deg,#7c4ee8,#8b5cf6)",
-
-                "&:hover": {
-                    background:
-                        "linear-gradient(90deg,#6d3fe0,#7c4ee8)",
-                },
+                px: 2.5,
+                py: 1.25,
+                ...props.sx,
             }}
         />
     );
