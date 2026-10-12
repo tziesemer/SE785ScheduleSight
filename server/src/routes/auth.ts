@@ -12,6 +12,7 @@ router.post('/login', async (req: Request, res: Response): Promise<void> => {
     const { identifier, password } = req.body; 
     // "identifier" can be either username or email from the frontend form
 
+
     if (!identifier || !password) {
       res.status(400).json({ message: 'Username/Email and password are required.' });
       return;
