@@ -6,6 +6,7 @@ import useAuthStore from "../../store/authStore";
 function Login() {
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
+    const [loading, setLoading] = useState(false);
     const navigate = useNavigate();
 
     const login = useAuthStore(
@@ -13,26 +14,28 @@ function Login() {
     );
     const handleSubmit = async (event) => {
         event.preventDefault();
+        if (loading) return;
         try {
+            setLoading(true);
             const response = await api.post(
                 "/auth/login",
                 {
                     identifier: email,
-                    password: password,
+                    password,
                 }
             );
 
-            console.log("Login Success");
-            console.log(response.data);
             localStorage.setItem(
                 "authToken",
                 response.data.token
             );
-            navigate("/today");
+            navigate("/workstations");
         } catch (error) {
             console.error(error);
 
             alert("Invalid username or password");
+        } finally {
+            setLoading(false);
         }
     };
 
@@ -83,8 +86,9 @@ function Login() {
                     <button
                         className="auth-button"
                         type="submit"
+                        disabled={loading}
                     >
-                        Log In
+                        {loading ? "Signing In..." : "Log In"}
                     </button>
 
                 </form>
