@@ -106,9 +106,22 @@ export const createWorker = async (req: Request, res: Response): Promise<void> =
 // ---------------------------------------------------------------------------
 export const getWorkers = async (req: Request, res: Response): Promise<void> => {
   try {
-    const { designation, search, minHours, maxHours, page = 1, limit = 50 } = req.query;
+    const { designation, search, minHours, maxHours, all, page = 1, limit = 50 } = req.query;
 
-    const query: Record<string, any> = {};
+      const query: Record<string, any> = {};
+    
+
+    // 2. Check whether '?all' is present
+    // Express treats ?all as "" (empty string) or "true" when passed as a boolean flag
+    const showAll = all !== undefined && all !== 'false';
+
+    if (!showAll) {
+      // Exclude inactive workers (keeps "active", undefined, etc.)
+      query.accountStatus = { $ne: 'inactive' };
+      
+      // Note: If you only want records strictly marked "active", use:
+      // query.accountStatus = 'active';
+    }
 
     // Exact filter by designation
     if (designation) {
