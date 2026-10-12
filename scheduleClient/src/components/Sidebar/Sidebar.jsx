@@ -1,7 +1,10 @@
-import { NavLink } from "react-router-dom";
+import { NavLink, useNavigate } from "react-router-dom";
 import "./Sidebar.css";
 
+
 function Sidebar() {
+const navigate = useNavigate();
+    
     const menuItems = [
         {
             title: "Today's Schedule",
@@ -19,8 +22,19 @@ function Sidebar() {
             title: "Workstations",
             path: "/workstations",
         },
+        {
+            title: "Logout",
+            path: "/",
+        },
     ];
+    const handleLogout = () => {
 
+        localStorage.removeItem(
+            "authToken"
+        );
+
+        navigate("/");
+    };
     return (
         <aside className="sidebar">
 
@@ -36,17 +50,28 @@ function Sidebar() {
 
             <nav>
                 {menuItems.map((item) => (
-                    <NavLink
-                        key={item.path}
-                        to={item.path}
-                        className={({ isActive }) =>
-                            isActive
-                                ? "sidebar-link active"
+                    <>
+                        {item.title !== "Logout" && (
+                            <NavLink
+                                key={item.path}
+                                to={item.path}
+                                className={({ isActive }) =>
+                                    isActive
+                                        ? "sidebar-link active"
                                 : "sidebar-link"
                         }
                     >
                         {item.title}
-                    </NavLink>
+                    </NavLink>)}
+                    {item.title === "Logout" && (
+                        <button
+                            className="logout-btn"
+                            onClick={handleLogout}
+                        >
+                            Logout
+                        </button>
+                    )}
+                    </>
                 ))}
             </nav>
 
