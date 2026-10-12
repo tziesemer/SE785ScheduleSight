@@ -15,7 +15,7 @@ function Workstations() {
   const [editingId, setEditingId] = useState(null);
 
   const [search, setSearch] = useState("");
-
+  const [priorityError,setPriorityError] = useState("");
   const [formData, setFormData] = useState({
     name: "",
     priorityOrder: "",
@@ -36,7 +36,17 @@ function Workstations() {
       console.error(error);
     }
   };
-
+    const isPriorityUnique = (
+        priority,
+        currentId = null
+    ) => {
+        return !workstations.some(
+            (workstation) =>
+                workstation.priorityOrder ===
+                Number(priority) &&
+                workstation._id !== currentId
+        );
+    };
     const resetForm = () => {
 
         setEditingId(null);
@@ -46,17 +56,28 @@ function Workstations() {
             priorityOrder: "",
             categoryTags: "",
         });
+        setPriorityError("");
     };
     const handleSubmit =
         async () => {
+            const priority = Number(formData.priorityOrder);
+            if (
+                !isPriorityUnique(
+                    priority,
+                    editingId
+                )
+            ) {
 
+                setPriorityError(
+                    `Priority ${priority} already exists`
+                );
+
+                return;
+            }
             const payload = {
                 name: formData.name,
 
-                priorityOrder:
-                    Number(
-                        formData.priorityOrder
-                    ),
+                priorityOrder: priority,
 
                 categoryTags:
                     formData.categoryTags
@@ -116,7 +137,7 @@ function Workstations() {
                 workstation.categoryTags?.join(", ")
                 || "",
         });
-
+        setPriorityError("");
         setIsModalOpen(true);
     };
 
@@ -280,7 +301,19 @@ function Workstations() {
                                         })
                                     }
                                 />
-
+                                    {
+                                        priorityError && (
+                                            <p
+                                                style={{
+                                                    color: "#dc2626",
+                                                    fontSize: "12px",
+                                                    marginTop: "6px"
+                                                }}
+                                            >
+                                                {priorityError}
+                                            </p>
+                                        )
+                                    }
                             </div>
 
                             <div className="modal-group">
