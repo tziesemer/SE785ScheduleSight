@@ -24,7 +24,10 @@ function Login() {
 
             console.log("Login Success");
             console.log(response.data);
-
+            localStorage.setItem(
+                "authToken",
+                response.data.token
+            );
             navigate("/today");
         } catch (error) {
             console.error(error);
