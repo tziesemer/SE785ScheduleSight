@@ -108,53 +108,91 @@ export const getWorkers = async (req: Request, res: Response): Promise<void> => 
   try {
     const { designation, search, minHours, maxHours, all, page = 1, limit = 50 } = req.query;
 
-      const query: Record<string, any> = {};
-    
-
-    // 2. Check whether '?all' is present
-    // Express treats ?all as "" (empty string) or "true" when passed as a boolean flag
     const showAll = all !== undefined && all !== 'false';
-
-    if (!showAll) {
-      // Exclude inactive workers (keeps "active", undefined, etc.)
-      query.accountStatus = { $ne: 'inactive' };
-      
-      // Note: If you only want records strictly marked "active", use:
-      // query.accountStatus = 'active';
-    }
+    const matchQuery: Record<string, any> = {};
 
     // Exact filter by designation
     if (designation) {
-      query.designation = designation;
+      matchQuery.designation = designation;
     }
 
-    // Range filter on max allowed hours
+    // Range filter on hours
     if (minHours || maxHours) {
-    // Workers with weeklyMinHours >= minHours
-        if (minHours !== undefined && minHours !== '') {
-        query.weeklyMinHours = { $lte: Number(minHours) };
-        }
-
-        // Workers with weeklyMaxHours <= maxHours
-        if (maxHours !== undefined && maxHours !== '') {
-        query.weeklyMaxHours = { $gte: Number(maxHours) };
-        }
+      if (minHours !== undefined && minHours !== '') {
+        matchQuery.weeklyMinHours = { $lte: Number(minHours) };
+      }
+      if (maxHours !== undefined && maxHours !== '') {
+        matchQuery.weeklyMaxHours = { $gte: Number(maxHours) };
+      }
     }
 
-    // Fuzzy text search across name, email, or userID
+    // Fuzzy text search
     if (search) {
       const searchRegex = new RegExp(String(search), 'i');
-      query.$or = [{ name: searchRegex }, { email: searchRegex }, { userID: searchRegex }];
+      matchQuery.$or = [{ name: searchRegex }, { email: searchRegex }, { userID: searchRegex }];
     }
 
     const pageNum = Math.max(1, Number(page));
     const limitNum = Math.max(1, Math.min(100, Number(limit)));
     const skip = (pageNum - 1) * limitNum;
 
-    const [workers, total] = await Promise.all([
-      Worker.find(query).sort({ name: 1 }).skip(skip).limit(limitNum).lean(),
-      Worker.countDocuments(query)
+    // Build the aggregation pipeline
+    const pipeline: any[] = [
+      { $match: matchQuery }
+    ];
+
+    // If '?all' is omitted, join Account and filter out inactive accounts
+    if (!showAll) {
+      pipeline.push(
+        {
+          $lookup: {
+            from: 'accounts',         // Verify this matches your MongoDB accounts collection name
+            localField: '_id',        // Worker._id
+            foreignField: 'profile',  // Account.profile
+            as: 'accountData'
+          }
+        },
+        // Unwind (preserveNullAndEmptyArrays depends on whether workers without accounts are allowed)
+        {
+          $unwind: {
+            path: '$accountData',
+            preserveNullAndEmptyArrays: false
+          }
+        },
+        // Filter out inactive accounts
+        {
+          $match: {
+            'accountData.accountStatus': { $ne: 'inactive' }
+          }
+        },
+        // Drop the temporary join field from output
+        {
+          $project: {
+            accountData: 0
+          }
+        }
+      );
+    }
+
+    // Use $facet to run pagination and total count in a single round-trip
+    const [result] = await Worker.aggregate([
+      ...pipeline,
+      {
+        $facet: {
+          workers: [
+            { $sort: { name: 1 } },
+            { $skip: skip },
+            { $limit: limitNum }
+          ],
+          totalCount: [
+            { $count: 'count' }
+          ]
+        }
+      }
     ]);
+
+    const workers = result.workers || [];
+    const total = result.totalCount[0]?.count || 0;
 
     res.status(200).json({
       total,
