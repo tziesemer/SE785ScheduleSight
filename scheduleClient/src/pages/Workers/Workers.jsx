@@ -120,7 +120,7 @@ function Workers() {
         {/* --- filters --- */}
         <Box sx={{ display: "flex", gap: 2, mb: 3 }}>
           <TextField
-            label="Search name, email, user ID"
+            label="Search by name, email, or employee ID number"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             size="small"

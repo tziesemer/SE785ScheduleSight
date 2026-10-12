@@ -47,7 +47,7 @@ function workerToForm(worker) {
     weeklyMinHours: worker.weeklyMinHours ?? "",
     weeklyMaxHours: worker.weeklyMaxHours ?? "",
     proficiencyId: worker.Proficiency?.id ?? "",
-    accommodationId: worker.Accomodation?.id ?? "",
+    accommodationId: worker.Accommodation?.id ?? "",
   };
 }
 
@@ -82,7 +82,7 @@ function WorkerFormDialog({ worker, onClose, onSaved }) {
       weeklyMinHours: min,
       weeklyMaxHours: max,
       Proficiency: PROFICIENCY_OPTIONS.find((p) => p.id === form.proficiencyId),
-      Accomodation: ACCOMMODATION_OPTIONS.find((a) => a.id === form.accommodationId),
+      Accommodation: ACCOMMODATION_OPTIONS.find((a) => a.id === form.accommodationId),
     };
 
     if (!isEditing) {
@@ -120,7 +120,7 @@ function WorkerFormDialog({ worker, onClose, onSaved }) {
         {/* Two-column grid of fields */}
         <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 2, mt: 1 }}>
           <TextField label="Full name" name="name" value={form.name} onChange={handleChange} required />
-          <TextField label="Worker ID" name="userID" value={form.userID} onChange={handleChange} placeholder="WRK-105" required  disabled={isEditing}/>
+          <TextField label="Employee ID" name="userID" value={form.userID} onChange={handleChange} required  disabled={isEditing}/>
 
           <TextField label="Email" name="email" type="email" value={form.email} onChange={handleChange} required />
           {!isEditing && (
