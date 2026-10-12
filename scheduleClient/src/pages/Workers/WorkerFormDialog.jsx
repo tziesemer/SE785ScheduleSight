@@ -17,7 +17,7 @@ import {
 
 import AppButton from "../../components/common/AppButton";
 import { createWorker, updateWorker } from "../../services/workerService";
-import { PROFICIENCY_OPTIONS, ACCOMMODATION_OPTIONS } from "../../mocks/workers";
+import { PROFICIENCY_OPTIONS, ACCOMMODATION_OPTIONS } from "../../constants/workerOptions";
 
 const DESIGNATIONS = ["Full-time", "Part-time", "Volunteer"];
 
@@ -76,10 +76,8 @@ function WorkerFormDialog({ worker, onClose, onSaved }) {
 
     // Build the JSON body the API expects
     const payload = {
-      userID: form.userID.trim(),
       name: form.name.trim(),
       email: form.email.trim(),
-      username: form.username.trim(),
       designation: form.designation,
       weeklyMinHours: min,
       weeklyMaxHours: max,
@@ -87,8 +85,9 @@ function WorkerFormDialog({ worker, onClose, onSaved }) {
       Accomodation: ACCOMMODATION_OPTIONS.find((a) => a.id === form.accommodationId),
     };
 
-    // Only send a password when creating, or when the manager typed a new one.
-    if (form.initialPassword) {
+    if (!isEditing) {
+      payload.userID = form.userID.trim();
+      payload.username = form.username.trim();
       payload.initialPassword = form.initialPassword;
     }
 
@@ -121,19 +120,22 @@ function WorkerFormDialog({ worker, onClose, onSaved }) {
         {/* Two-column grid of fields */}
         <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 2, mt: 1 }}>
           <TextField label="Full name" name="name" value={form.name} onChange={handleChange} required />
-          <TextField label="Worker ID" name="userID" value={form.userID} onChange={handleChange} placeholder="WRK-105" required />
+          <TextField label="Worker ID" name="userID" value={form.userID} onChange={handleChange} placeholder="WRK-105" required  disabled={isEditing}/>
 
           <TextField label="Email" name="email" type="email" value={form.email} onChange={handleChange} required />
-          <TextField label="Username" name="username" value={form.username} onChange={handleChange} required />
-
-          <TextField
-            label={isEditing ? "New password (optional)" : "Initial password"}
-            name="initialPassword"
-            type="password"
-            value={form.initialPassword}
-            onChange={handleChange}
-            required={!isEditing}
-          />
+          {!isEditing && (
+            <TextField label="Username" name="username" value={form.username} onChange={handleChange} required />
+          )}
+          
+          {!isEditing && (
+            <TextField
+              label="Initial password"
+              name="initialPassword"
+              type="password"
+              value={form.initialPassword}
+              onChange={handleChange}
+              required
+            />)}
 
           <TextField select label="Designation" name="designation" value={form.designation} onChange={handleChange} required>
             {DESIGNATIONS.map((d) => (
