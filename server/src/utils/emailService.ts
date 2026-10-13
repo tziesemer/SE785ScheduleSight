@@ -23,7 +23,7 @@ export const sendWorkerWelcomeEmail = async ({
   const loginUrl = process.env.APP_URL ? `${process.env.APP_URL}/login` : 'https://app.yourdomain.com/login';
 
   const { error } = await resend.emails.send({
-    from: `Operations Team <notifications@schedulesight.party>`,
+    from: `Operations Team <${fromEmail}>`,
     to: [toEmail],
     subject: 'Your Worker Account Credentials',
     html: `
