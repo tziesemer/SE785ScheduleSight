@@ -19,11 +19,11 @@ export const sendWorkerWelcomeEmail = async ({
 }: WorkerWelcomePayload): Promise<void> => {
   // During testing, if you haven't verified a custom domain yet,
   // Resend requires using: 'onboarding@resend.dev'
-  const fromEmail = process.env.EMAIL_FROM || 'onboarding@schedulesight.party';
+  const fromEmail = process.env.EMAIL_FROM || 'notifications@mail.schedulesight.party';
   const loginUrl = process.env.APP_URL ? `${process.env.APP_URL}/login` : 'https://app.yourdomain.com/login';
 
   const { error } = await resend.emails.send({
-    from: `Operations Team <${fromEmail}>`,
+    from: `Operations Team <notifications@schedulesight.party>`,
     to: [toEmail],
     subject: 'Your Worker Account Credentials',
     html: `
