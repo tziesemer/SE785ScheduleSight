@@ -74,12 +74,12 @@ export const createWorker = async (req: Request, res: Response): Promise<void> =
       designation,
       weeklyMinHours = 0,
       weeklyMaxHours = 40,
-      Proficiency = [], // Can accept array of IDs, names, or { name: '...' }
-      Accommodation
+      Proficiencies = [], // Can accept array of IDs, names, or { name: '...' }
+      Accommodations = [] // Can accept array of strings
     } = req.body;
 
     // Validate required fields
-    if (!name || !email || !username || !initialPassword || !designation || !Proficiency || !Accommodation) {
+    if (!name || !email || !username || !initialPassword || !designation || !Proficiencies || !Accommodations) {
       res.status(400).json({ message: 'Missing required worker or account fields.' });
       await session.abortTransaction();
       session.endSession();
@@ -108,9 +108,14 @@ export const createWorker = async (req: Request, res: Response): Promise<void> =
     const generatedUserId = await getNextCustomId('worker', 'WRK', 3, session);
 
     // 2. Resolve / Create proficiencies
-    const resolvedProficiencyIds = await resolveProficiencyIds(Proficiency, session);
+    const resolvedProficiencyIds = await resolveProficiencyIds(Proficiencies, session);
 
-    // 3. Create Worker Profile
+    // 3. Normalize accommodations (filter empty strings / trim)
+    const cleanAccommodations = Array.isArray(Accommodations)
+      ? Accommodations.map(String).map(s => s.trim()).filter(Boolean)
+      : [];
+
+    // 4. Create Worker Profile
     const [newWorker] = await Worker.create(
       [
         {
@@ -122,8 +127,8 @@ export const createWorker = async (req: Request, res: Response): Promise<void> =
           weeklyMaxHours,
           currentScheduledHours: 0,
           workedHours: 0,
-          Proficiency: resolvedProficiencyIds,
-          Accommodation
+          Proficiencies: resolvedProficiencyIds,
+          Accommodations: cleanAccommodations
         }
       ],
       { session }
@@ -318,7 +323,7 @@ export const updateWorker = async (req: Request, res: Response): Promise<void> =
       'weeklyMaxHours',
       'currentScheduledHours',
       'workedHours',
-      'Accommodation'
+      'Accommodations'
     ];
 
     // Filter out disallowed fields (like changing MongoDB _id)

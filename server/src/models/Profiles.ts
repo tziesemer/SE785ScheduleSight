@@ -2,19 +2,6 @@
 import mongoose, { Schema, Document } from 'mongoose';
 import { IProficiency } from './Proficiency';
 
-// Subdocument interface for Proficiency and Accomodation
-export interface ISubItem {
-  id: string;
-  name: string;
-}
-
-const SubItemSchema = new Schema<ISubItem>(
-  {
-    id: { type: String, required: true },
-    name: { type: String, required: true, trim: true }
-  },
-  { _id: false }
-);
 
 // 1. Create a Base Schema for shared fields
 const BaseProfileSchema = new Schema(
@@ -70,8 +57,8 @@ export interface IWorker extends Document {
   weeklyMaxHours: number;
   currentScheduledHours: number;
   workedHours: number;
-  Proficiency: mongoose.Types.ObjectId[] | IProficiency[];
-  Accommodation: ISubItem;
+  Proficiencies: mongoose.Types.ObjectId[] | IProficiency[];
+  Accommodations: string[];
   createdAt: Date;
   updatedAt: Date;
 }
@@ -106,15 +93,15 @@ const WorkerSchema = new Schema<IWorker>(
       min: [0, 'Worked hours cannot be negative']
     },
     // Array of ObjectIds pointing to the Proficiency collection
-    Proficiency: [
+    Proficiencies: [
       {
         type: Schema.Types.ObjectId,
         ref: 'Proficiency'
       }
     ],
-    Accommodation: {
-      type: SubItemSchema,
-      required: [true, 'Accommodation object is required']
+    Accommodations: {
+      type: [{ type: String, trim: true }],
+      default: []
     }
   },
   { timestamps: true }
