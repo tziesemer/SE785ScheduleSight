@@ -9,6 +9,7 @@ export interface IAccount extends Document {
   accountStatus: AccountStatus | string;
   accountType: AccountType;
   profile: Types.ObjectId; // References the Manager, Worker, or Admin document
+  mustChangePassword: boolean; // Indicates if the user must change their password on next login
   lastLogin?: Date | null;
   createdAt: Date;
   updatedAt: Date;
@@ -47,6 +48,10 @@ const AccountSchema = new Schema<IAccount>(
     lastLogin: {
       type: Date,
       default: null
+    },
+    mustChangePassword: { 
+      type: Boolean, 
+      default: true 
     }
   },
   { timestamps: true }

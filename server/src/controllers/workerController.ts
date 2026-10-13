@@ -1,10 +1,12 @@
 import { Request, Response } from 'express';
 import mongoose, { ClientSession } from 'mongoose';
 import bcrypt from 'bcrypt';
+import crypto from 'crypto';
 import { Worker } from '../models/Profiles';
 import { Account } from '../models/Account';
 import { Proficiency } from '../models/Proficiency';
 import { getNextCustomId } from '../models/Counter';
+import { sendWorkerWelcomeEmail } from '../utils/emailService';
 
 
 // ---------------------------------------------------------------------------
@@ -64,6 +66,8 @@ const resolveProficiencyIds = async (
 export const createWorker = async (req: Request, res: Response): Promise<void> => {
   const session = await mongoose.startSession();
   session.startTransaction();
+  // Generates a random 12-char secure string like 'k8#M2p9$xL1q'
+  const tempPassword = crypto.randomBytes(8).toString('base64').replace(/[^a-zA-Z0-9]/g, 'x');
 
   try {
     const {
@@ -79,7 +83,7 @@ export const createWorker = async (req: Request, res: Response): Promise<void> =
     } = req.body;
 
     // Validate required fields
-    if (!name || !email || !username || !initialPassword || !designation || !Proficiencies || !Accommodations) {
+    if (!name || !email || !username || !designation || !Proficiencies || !Accommodations) {
       res.status(400).json({ message: 'Missing required worker or account fields.' });
       await session.abortTransaction();
       session.endSession();
@@ -135,7 +139,7 @@ export const createWorker = async (req: Request, res: Response): Promise<void> =
     );
 
     // 4. Hash Password & Create Linked Account
-    const hashedPassword = await bcrypt.hash(initialPassword, 10);
+    const hashedPassword = await bcrypt.hash(tempPassword, 10);
     await Account.create(
       [
         {
@@ -143,7 +147,8 @@ export const createWorker = async (req: Request, res: Response): Promise<void> =
           password: hashedPassword,
           accountStatus: 'active',
           accountType: 'Worker',
-          profile: newWorker._id
+          profile: newWorker._id,
+          mustChangePassword: true
         }
       ],
       { session }
@@ -151,6 +156,21 @@ export const createWorker = async (req: Request, res: Response): Promise<void> =
 
     await session.commitTransaction();
     session.endSession();
+
+    // 7. Dispatch the email safely
+    let emailSent = false;
+    try {
+      await sendWorkerWelcomeEmail({
+        toEmail: email.toLowerCase(),
+        name,
+        username: username.toLowerCase(),
+        tempPassword
+      });
+      emailSent = true;
+    } catch (emailErr) {
+      // Log the email failure, but don't fail the user creation
+      console.error('Failed to send welcome email to worker:', emailErr);
+    }
 
     const populatedWorker = await Worker.findById(newWorker._id)
       .populate('proficiencies', 'name')
