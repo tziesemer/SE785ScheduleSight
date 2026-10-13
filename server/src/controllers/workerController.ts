@@ -22,11 +22,11 @@ export const createWorker = async (req: Request, res: Response): Promise<void> =
       weeklyMinHours = 0,
       weeklyMaxHours = 40,
       Proficiency,
-      Accomodation
+      Accommodation
     } = req.body;
 
     // Validate required fields
-    if (!userID || !name || !email || !username || !initialPassword || !designation || !Proficiency || !Accomodation) {
+    if (!userID || !name || !email || !username || !initialPassword || !designation || !Proficiency || !Accommodation) {
       res.status(400).json({ message: 'Missing required worker or account fields.' });
       await session.abortTransaction();
       session.endSession();
@@ -65,7 +65,7 @@ export const createWorker = async (req: Request, res: Response): Promise<void> =
           currentScheduledHours: 0,
           workedHours: 0,
           Proficiency,
-          Accomodation
+          Accommodation
         }
       ],
       { session }
@@ -193,7 +193,7 @@ export const updateWorker = async (req: Request, res: Response): Promise<void> =
       'currentScheduledHours',
       'workedHours',
       'Proficiency',
-      'Accomodation'
+      'Accommodation'
     ];
 
     // Filter out disallowed fields (like changing MongoDB _id)

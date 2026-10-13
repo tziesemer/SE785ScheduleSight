@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 
 import Login from "./pages/Login/Login";
 import Today from "./pages/Today/Today";
+import Workers from "./pages/Workers/Workers";
 import Workstations from "./pages/Workstations/Workstations";
 import AuthGuard from "./routes/AuthGuard";
 
@@ -18,6 +19,12 @@ function App() {
           path="/today"
           element={<AuthGuard><Today /></AuthGuard>}
         />
+
+        <Route
+          path="/workers"
+          element={<Workers />}
+        />
+        
         <Route
           path="/workstations"
           element={<AuthGuard><Workstations /></AuthGuard>}

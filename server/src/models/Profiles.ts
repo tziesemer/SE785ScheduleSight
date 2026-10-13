@@ -1,7 +1,7 @@
 // models/profiles.ts
 import mongoose, { Schema, Document } from 'mongoose';
 
-// Subdocument interface for Proficiency and Accomodation
+// Subdocument interface for Proficiency and Accommodation
 export interface ISubItem {
   id: string;
   name: string;
@@ -70,7 +70,7 @@ export interface IWorker extends Document {
   currentScheduledHours: number;
   workedHours: number;
   Proficiency: ISubItem;
-  Accomodation: ISubItem;
+  Accommodation: ISubItem;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -108,9 +108,9 @@ const WorkerSchema = new Schema<IWorker>(
       type: SubItemSchema,
       required: [true, 'Proficiency object is required']
     },
-    Accomodation: {
+    Accommodation: {
       type: SubItemSchema,
-      required: [true, 'Accomodation object is required']
+      required: [true, 'Accommodation object is required']
     }
   },
   { timestamps: true }
