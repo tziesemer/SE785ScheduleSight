@@ -1,7 +1,7 @@
 // models/Counter.ts
 import mongoose, { Schema, Document, ClientSession } from 'mongoose';
 
-export interface ICounter extends Document {
+export interface ICounter extends Document<string> {
   _id: string; // The counter key, e.g. "worker", "manager", "admin"
   seq: number;
 }
@@ -9,7 +9,9 @@ export interface ICounter extends Document {
 const CounterSchema = new Schema<ICounter>({
   _id: { type: String, required: true },
   seq: { type: Number, default: 0 }
-});
+},
+{_id: false, timestamps: true } // Disable automatic _id generation and enable timestamps
+);
 
 export const Counter = mongoose.model<ICounter>('Counter', CounterSchema);
 
@@ -36,6 +38,10 @@ export const getNextCustomId = async (
       ...(session ? { session } : {})
     }
   );
+
+  if (!counter) {
+    throw new Error(`Failed to generate custom ID for ${entityType}`);
+  }
 
   const paddedSeq = String(counter.seq).padStart(digits, '0');
   return `${prefix}-${paddedSeq}`;
