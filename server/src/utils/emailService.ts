@@ -49,4 +49,7 @@ export const sendWorkerWelcomeEmail = async ({
   });
 
   // Resend returns an error object rather than throwing for API-level failures
-  if
+  if (error) {
+    throw new Error(`Resend email delivery failed: ${error.message}`);
+  }
+};
