@@ -1,8 +1,62 @@
 import { Request, Response } from 'express';
-import mongoose from 'mongoose';
+import mongoose, { ClientSession } from 'mongoose';
 import bcrypt from 'bcrypt';
 import { Worker } from '../models/Profiles';
 import { Account } from '../models/Account';
+import { Proficiency } from '../models/Proficiency';
+import { getNextCustomId } from '../models/Counter';
+
+
+// ---------------------------------------------------------------------------
+// HELPER: Resolve Proficiency IDs (Find existing or create new on the fly)
+// Accepts: Array of ObjectIds, strings (names or IDs), or objects ({ name: '...' })
+// ---------------------------------------------------------------------------
+const resolveProficiencyIds = async (
+  items: any[],
+  session?: ClientSession
+): Promise<mongoose.Types.ObjectId[]> => {
+  if (!Array.isArray(items) || items.length === 0) {
+    return [];
+  }
+
+  const resolvedIds: mongoose.Types.ObjectId[] = [];
+
+  for (const item of items) {
+    if (!item) continue;
+
+    // Case A: Valid MongoDB ObjectId passed directly
+    if (mongoose.Types.ObjectId.isValid(item) && String(item).length === 24) {
+      resolvedIds.push(new mongoose.Types.ObjectId(String(item)));
+      continue;
+    }
+
+    // Case B: Name provided as a string or an object { name: "..." }
+    const name = typeof item === 'string' ? item.trim() : item.name?.trim();
+    if (!name) continue;
+
+    // Search case-insensitively for an existing proficiency
+    let profDoc = await Proficiency.findOne(
+      { name: new RegExp(`^${name}$`, 'i') },
+      null,
+      session ? { session } : {}
+    );
+
+    // If not found, create it on the fly
+    if (!profDoc) {
+      const [created] = await Proficiency.create(
+        [{ name }],
+        session ? { session } : {}
+      );
+      profDoc = created;
+    }
+
+    resolvedIds.push(profDoc._id as mongoose.Types.ObjectId);
+  }
+
+  // Deduplicate ObjectIds
+  const uniqueIdStrings = Array.from(new Set(resolvedIds.map(id => id.toString())));
+  return uniqueIdStrings.map(id => new mongoose.Types.ObjectId(id));
+};
 
 // ---------------------------------------------------------------------------
 // 1. CREATE WORKER (Creates Worker Profile + Login Account)
@@ -13,7 +67,6 @@ export const createWorker = async (req: Request, res: Response): Promise<void> =
 
   try {
     const {
-      userID,
       name,
       email,
       username,
@@ -21,12 +74,12 @@ export const createWorker = async (req: Request, res: Response): Promise<void> =
       designation,
       weeklyMinHours = 0,
       weeklyMaxHours = 40,
-      Proficiency,
+      Proficiency = [], // Can accept array of IDs, names, or { name: '...' }
       Accommodation
     } = req.body;
 
     // Validate required fields
-    if (!userID || !name || !email || !username || !initialPassword || !designation || !Proficiency || !Accommodation) {
+    if (!name || !email || !username || !initialPassword || !designation || !Proficiency || !Accommodation) {
       res.status(400).json({ message: 'Missing required worker or account fields.' });
       await session.abortTransaction();
       session.endSession();
@@ -42,21 +95,26 @@ export const createWorker = async (req: Request, res: Response): Promise<void> =
       return;
     }
 
-    const existingWorker = await Worker.findOne({
-      $or: [{ email: email.toLowerCase() }, { userID }]
-    });
+    // Check email duplication
+    const existingWorker = await Worker.findOne({ email: email.toLowerCase() }).session(session);
     if (existingWorker) {
-      res.status(409).json({ message: 'A worker with this email or userID already exists.' });
+      res.status(409).json({ message: 'A worker with this email already exists.' });
       await session.abortTransaction();
       session.endSession();
       return;
     }
 
-    // 1. Create Worker Profile
+    // 1. Generate guaranteed unique sequential ID (e.g., WRK-001, WRK-002)
+    const generatedUserId = await getNextCustomId('worker', 'WRK', 3, session);
+
+    // 2. Resolve / Create proficiencies
+    const resolvedProficiencyIds = await resolveProficiencyIds(Proficiency, session);
+
+    // 3. Create Worker Profile
     const [newWorker] = await Worker.create(
       [
         {
-          userID,
+          userID: generatedUserId,
           name,
           email: email.toLowerCase(),
           designation,
@@ -64,14 +122,14 @@ export const createWorker = async (req: Request, res: Response): Promise<void> =
           weeklyMaxHours,
           currentScheduledHours: 0,
           workedHours: 0,
-          Proficiency,
+          Proficiency: resolvedProficiencyIds,
           Accommodation
         }
       ],
       { session }
     );
 
-    // 2. Hash Password & Create Linked Account
+    // 4. Hash Password & Create Linked Account
     const hashedPassword = await bcrypt.hash(initialPassword, 10);
     await Account.create(
       [
@@ -88,6 +146,10 @@ export const createWorker = async (req: Request, res: Response): Promise<void> =
 
     await session.commitTransaction();
     session.endSession();
+
+    const populatedWorker = await Worker.findById(newWorker._id)
+      .populate('proficiencies', 'name')
+      .lean();
 
     res.status(201).json({
       message: 'Worker and login account created successfully.',
@@ -174,14 +236,25 @@ export const getWorkers = async (req: Request, res: Response): Promise<void> => 
       );
     }
 
+
+    // Join proficiencies collection so results return { _id, name } objects
+    pipeline.push({
+      $lookup: {
+        from: 'proficiencies',
+        localField: 'proficiencies',
+        foreignField: '_id',
+        as: 'proficiencies'
+      }
+    });
+
+
     // Use $facet to run pagination and total count in a single round-trip
     const [result] = await Worker.aggregate([
       ...pipeline,
       {
         $facet: {
           workers: [
-            { $sort: { name: 1 } },
-            { $skip: skip },
+            { $sort: { name: 1 } }, {$skip: skip },
             { $limit: limitNum }
           ],
           totalCount: [
@@ -216,7 +289,9 @@ export const getWorkerById = async (req: Request, res: Response): Promise<void> 
 
     // Supports querying by either Mongo _id or custom business userID
     const query = mongoose.Types.ObjectId.isValid(id) ? { _id: id } : { userID: id };
-    const worker = await Worker.findOne(query).lean();
+    const worker = await Worker.findOne(query)
+      .populate('proficiencies', 'name')
+      .lean();
 
     if (!worker) {
       res.status(404).json({ message: 'Worker not found.' });
@@ -243,7 +318,6 @@ export const updateWorker = async (req: Request, res: Response): Promise<void> =
       'weeklyMaxHours',
       'currentScheduledHours',
       'workedHours',
-      'Proficiency',
       'Accommodation'
     ];
 
@@ -255,9 +329,20 @@ export const updateWorker = async (req: Request, res: Response): Promise<void> =
       }
     }
 
+    // Handle proficiency updates (creates missing ones if requested)
+    if (req.body.proficiencies !== undefined) {
+      updates.proficiencies = await resolveProficiencyIds(req.body.proficiencies);
+    }
+
     const query = mongoose.Types.ObjectId.isValid(id) ? { _id: id } : { userID: id };
 
-    const updatedWorker = await Worker.findOneAndUpdate(query, { $set: updates }, { new: true, runValidators: true });
+    const updatedWorker = await Worker.findOneAndUpdate(
+      query,
+      { $set: updates },
+      { new: true, runValidators: true }
+    )
+      .populate('proficiencies', 'name')
+      .lean();
 
     if (!updatedWorker) {
       res.status(404).json({ message: 'Worker not found.' });

@@ -1,5 +1,6 @@
 // models/profiles.ts
 import mongoose, { Schema, Document } from 'mongoose';
+import { IProficiency } from './Proficiency';
 
 // Subdocument interface for Proficiency and Accomodation
 export interface ISubItem {
@@ -69,8 +70,8 @@ export interface IWorker extends Document {
   weeklyMaxHours: number;
   currentScheduledHours: number;
   workedHours: number;
-  Proficiency: ISubItem;
-  Accomodation: ISubItem;
+  Proficiency: mongoose.Types.ObjectId[] | IProficiency[];
+  Accommodation: ISubItem;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -104,13 +105,16 @@ const WorkerSchema = new Schema<IWorker>(
       default: 0,
       min: [0, 'Worked hours cannot be negative']
     },
-    Proficiency: {
+    // Array of ObjectIds pointing to the Proficiency collection
+    Proficiency: [
+      {
+        type: Schema.Types.ObjectId,
+        ref: 'Proficiency'
+      }
+    ],
+    Accommodation: {
       type: SubItemSchema,
-      required: [true, 'Proficiency object is required']
-    },
-    Accomodation: {
-      type: SubItemSchema,
-      required: [true, 'Accomodation object is required']
+      required: [true, 'Accommodation object is required']
     }
   },
   { timestamps: true }
