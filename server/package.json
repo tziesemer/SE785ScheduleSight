@@ -23,7 +23,7 @@
     "@types/cors": "^2.8.17",
     "@types/express": "^5.0.0",
     "@types/jsonwebtoken": "^9.0.9",
-    "@types/node": "^22.13.12",
+    "@types/node": "^26.6.5",
     "typescript": "^5.8.2"
   },
   "allowScripts": {
