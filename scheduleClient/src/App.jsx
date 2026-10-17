@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import Login from "./pages/Login/Login";
 import Today from "./pages/Today/Today";
 import Workers from "./pages/Workers/Workers";
+import WorkerProfile from "./pages/Workers/WorkerProfile";
 import Workstations from "./pages/Workstations/Workstations";
 
 function App() {
@@ -23,7 +24,12 @@ function App() {
           path="/workers"
           element={<Workers />}
         />
-        
+
+        <Route
+          path="/workers/:id"
+          element={<WorkerProfile />}
+        />
+
         <Route
           path="/workstations"
           element={<Workstations />}

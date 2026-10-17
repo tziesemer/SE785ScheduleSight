@@ -26,16 +26,9 @@ import Layout from "../../components/Layout/Layout";
 import AppButton from "../../components/common/AppButton";
 import WorkerFormDialog from "./WorkerFormDialog";
 import { getWorkers, deleteWorker } from "../../services/workerService";
+import { getHoursStatus } from "../../utils/workerHours";
 
 const DESIGNATIONS = ["Full-time", "Part-time", "Volunteer"];
-
-// Returns "under", "over", or "ok" for a worker's scheduled hours (DASH-4).
-function getHoursStatus(worker) {
-  const hours = worker.currentScheduledHours;
-  if (hours > worker.weeklyMaxHours) return "over";
-  if (hours < worker.weeklyMinHours) return "under";
-  return "ok";
-}
 
 function Workers() {
   const navigate = useNavigate();
@@ -56,7 +49,7 @@ function Workers() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingWorker, setEditingWorker] = useState(null); // null = "Add" mode
 
-  // --- load data whenever a filter changes (or we ask for a reload) ---
+  // --- load data whenever a filter changes (or ask for a reload) ---
   useEffect(() => {
     async function load() {
       setLoading(true);
@@ -164,8 +157,6 @@ function Workers() {
                     key={worker._id}
                     hover
                     sx={{ cursor: "pointer" }}
-                    // Clicking the row opens the full profile (PROFILE-5).
-                    // /workers/:id doesn't exist yet; that's a later screen.
                     onClick={() => navigate(`/workers/${worker._id}`)}
                   >
                     <TableCell>{worker.name}</TableCell>

@@ -1,0 +1,231 @@
+// Manager's single-worker profile page (PROFILE-5): /workers/:id
+// Reached by clicking a row in the Workers table. Shows one worker's full
+// profile and lets the manager edit or delete them without navigating back.
+//
+// Data: GET /api/workers/:id  ->  getWorkerById(id) in workerService.js
+
+import { useEffect, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import {
+  Alert,
+  Box,
+  Button,
+  Chip,
+  CircularProgress,
+  Divider,
+  Paper,
+  Typography,
+} from "@mui/material";
+import { FiArrowLeft, FiEdit2, FiTrash2 } from "react-icons/fi";
+
+import Layout from "../../components/Layout/Layout";
+import AppButton from "../../components/common/AppButton";
+import WorkerFormDialog from "./WorkerFormDialog";
+import { getWorkerById, deleteWorker } from "../../services/workerService";
+import { getHoursStatus } from "../../utils/workerHours";
+
+// One "label: value" line. Used in every section, so it lives in one place.
+function InfoRow({ label, children }) {
+  return (
+    <Box sx={{ display: "flex", py: 1 }}>
+      <Typography sx={{ width: 200, color: "text.secondary", fontWeight: 600 }}>
+        {label}
+      </Typography>
+      <Typography component="div">{children}</Typography>
+    </Box>
+  );
+}
+
+// A white card with a heading, so each group of fields looks the same.
+function Section({ title, children }) {
+  return (
+    <Paper sx={{ p: 3, mb: 3 }}>
+      <Typography variant="h6" sx={{ fontWeight: 700, mb: 1 }}>
+        {title}
+      </Typography>
+      <Divider sx={{ mb: 1 }} />
+      {children}
+    </Paper>
+  );
+}
+
+function WorkerProfile() {
+  // The ":id" in the URL /workers/:id arrives here.
+  const { id } = useParams();
+  const navigate = useNavigate();
+
+  const [worker, setWorker] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [dialogOpen, setDialogOpen] = useState(false);
+
+  // Same reload trick as Workers.jsx: bump the number to fetch again.
+  const [reloadKey, setReloadKey] = useState(0);
+  const reload = () => setReloadKey((k) => k + 1);
+
+  // --- load the worker whenever the id in the URL changes (or reload) ---
+  useEffect(() => {
+    async function load() {
+      setLoading(true);
+      setError(null);
+      try {
+        const data = await getWorkerById(id);
+        setWorker(data);
+      } catch (err) {
+        console.error(err);
+        if (err.response?.status === 404) {
+            setError("Worker not found.");
+        } else {
+            setError("Couldn't load this worker.");
+        }
+      } finally {
+        setLoading(false);
+      }
+    }
+    load();
+  }, [id, reloadKey]);
+  // ^^ 'id' is included here in case id changes within URL while page remains open
+  // (i.e. a button that links to a different worker)
+
+  // --- handlers ---
+  async function handleDelete() {
+    const confirmDelete = window.confirm(`Delete ${worker.name}?`);
+
+    if (!confirmDelete) {
+        return;
+    }
+
+    try {
+        await deleteWorker(worker._id);
+        navigate("/workers");
+    } catch (err) {
+        console.error(err);
+        setError("Couldn't delete worker.");
+    }
+  }
+
+  function handleSaved() {
+    setDialogOpen(false);
+    reload(); // re-fetch so the page shows the edited values
+  }
+
+  // --- early returns: loading / error / nothing found ---
+  if (loading) {
+    return (
+      <Layout>
+        <Box sx={{ p: 5 }}>
+          <CircularProgress />
+        </Box>
+      </Layout>
+    );
+  }
+
+  if (error || !worker) {
+    return (
+      <Layout>
+        <Box sx={{ px: 5, py: 3, textAlign: "left" }}>
+          <Alert severity="error" sx={{ mb: 2 }}>
+            {error ?? "Worker not found."}
+          </Alert>
+          <Button startIcon={<FiArrowLeft />} onClick={() => navigate("/workers")}>
+            Back to Workers
+          </Button>
+        </Box>
+      </Layout>
+    );
+  }
+
+  // --- the profile itself ---
+  return (
+    <Layout>
+      <Box sx={{ px: 5, py: 3, textAlign: "left", maxWidth: 900 }}>
+        <Button
+          startIcon={<FiArrowLeft />}
+          onClick={() => navigate("/workers")}
+          sx={{ mb: 2 }}
+          color="inherit"
+        >
+          Back to Workers
+        </Button>
+
+        {/* --- header: name + actions, same shape as the Workers header --- */}
+        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 3 }}>
+          <Box>
+            <Typography variant="h3" component="h1" sx={{ fontWeight: 700, fontSize: 42 }}>
+              {worker.name}
+            </Typography>
+            <Typography color="text.secondary">
+              Employee ID {worker.userID} · {worker.designation}
+            </Typography>
+          </Box>
+
+          <Box sx={{ display: "flex", gap: 1 }}>
+            <AppButton onClick={() => setDialogOpen(true)}>
+              <FiEdit2 style={{ marginRight: 8 }} /> Edit
+            </AppButton>
+            <Button variant="outlined" color="error" startIcon={<FiTrash2 />} onClick={handleDelete}>
+              Delete
+            </Button>
+          </Box>
+        </Box>
+
+        <Section title="Contact">
+          <InfoRow label="Email">{worker.email}</InfoRow>
+          <InfoRow label="Employee ID">{worker.userID}</InfoRow>
+        </Section>
+
+        <Section title="Hours">
+          <InfoRow label="Weekly range">
+            {worker.weeklyMinHours}-{worker.weeklyMaxHours} hours
+          </InfoRow>
+
+          <InfoRow label="Scheduled this week">
+            {worker.currentScheduledHours} hours
+            {getHoursStatus(worker) === "over" && <Chip label="Over max" color="error" size="small" sx={{ ml: 1 }} />}
+            {getHoursStatus(worker) === "under" && <Chip label="Under min" color="warning" size="small" sx={{ ml: 1 }} />}
+          </InfoRow>
+
+          <InfoRow label="Hours worked">
+            {worker.workedHours} hours
+          </InfoRow>
+        </Section>
+
+        <Section title="Skills & accommodations">
+          <InfoRow label="Proficiency">
+            {worker.Proficiency ? (
+              <Chip label={worker.Proficiency.name} size="small" />
+            ) : (
+              "None"
+            )}
+          </InfoRow>
+
+          <InfoRow label="Accommodation">
+            {worker.Accommodation ? (
+                <Chip label={worker.Accommodation.name} size="small" />
+            ) : (
+                "None"
+            )}
+          </InfoRow>
+        </Section>
+
+        <Section title="Record">
+          <InfoRow label="Added">{new Date(worker.createdAt).toLocaleDateString()}</InfoRow>
+          <InfoRow label="Last updated">{new Date(worker.updatedAt).toLocaleDateString()}</InfoRow>
+        </Section>
+
+        {/* Upcoming shifts would go here once the backend has a shift
+            assignments endpoint. */}
+
+        {dialogOpen && (
+          <WorkerFormDialog
+            worker={worker}
+            onClose={() => setDialogOpen(false)}
+            onSaved={handleSaved}
+          />
+        )}
+      </Box>
+    </Layout>
+  );
+}
+
+export default WorkerProfile;
