@@ -16,8 +16,8 @@ interface AuthRequest extends Request {
 
 const populateShift = (query: any) => {
   return query
-    .populate('createdBy', 'name email')
-    .populate('updatedBy', 'name email')
+    .populate('createdBy', 'username accountType')
+    .populate('updatedBy', 'username accountType')
     .populate('workstationAssignments.workstationId', 'name requiredProficiencies')
     .populate('workstationAssignments.assignments.workerId', 'name email proficiencies');
 };
