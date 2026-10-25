@@ -1,5 +1,5 @@
 // models/profiles.ts
-import mongoose, { Schema, Document } from 'mongoose';
+import mongoose, { Schema, Document, Types } from 'mongoose';
 import { IProficiency } from './Proficiency';
 
 
@@ -46,7 +46,7 @@ ManagerSchema.add(BaseProfileSchema);
 export const Manager = mongoose.model<IManager>('Manager', ManagerSchema);
 
 // ==========================================
-// 2. Worker Profile
+// Worker Profile
 // ==========================================
 export interface IWorker extends Document {
   userID: string;
@@ -57,8 +57,9 @@ export interface IWorker extends Document {
   weeklyMaxHours: number;
   currentScheduledHours: number;
   workedHours: number;
-  Proficiencies: mongoose.Types.ObjectId[] | IProficiency[];
-  Accommodations: string[];
+  proficiencies: Types.ObjectId[] | IProficiency[];
+  accommodations: string[];
+  isActive: boolean; // <-- Added for shift validation
   createdAt: Date;
   updatedAt: Date;
 }
@@ -92,20 +93,25 @@ const WorkerSchema = new Schema<IWorker>(
       default: 0,
       min: [0, 'Worked hours cannot be negative']
     },
-    // Array of ObjectIds pointing to the Proficiency collection
-    Proficiencies: [
+    proficiencies: [
       {
         type: Schema.Types.ObjectId,
         ref: 'Proficiency'
       }
     ],
-    Accommodations: {
+    accommodations: {
       type: [{ type: String, trim: true }],
       default: []
+    },
+    isActive: {
+      type: Boolean,
+      default: true,
+      index: true // <-- Indexed for fast scheduler queries
     }
   },
   { timestamps: true }
 );
+
 WorkerSchema.add(BaseProfileSchema);
 
 export const Worker = mongoose.model<IWorker>('Worker', WorkerSchema);

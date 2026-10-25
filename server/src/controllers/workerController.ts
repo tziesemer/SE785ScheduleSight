@@ -66,31 +66,34 @@ const resolveProficiencyIds = async (
 export const createWorker = async (req: Request, res: Response): Promise<void> => {
   const session = await mongoose.startSession();
   session.startTransaction();
-  // Generates a random 12-char secure string like 'k8#M2p9$xL1q'
   const tempPassword = crypto.randomBytes(8).toString('base64').replace(/[^a-zA-Z0-9]/g, 'x');
 
   try {
     const {
       name,
       email,
-      username,
       initialPassword,
       designation,
       weeklyMinHours = 0,
       weeklyMaxHours = 40,
-      Proficiencies = [], // Can accept array of IDs, names, or { name: '...' }
-      Accommodations = [] // Can accept array of strings
     } = req.body;
 
-    // Validate required fields
-    if (!name || !email || !username || !designation || !Proficiencies || !Accommodations) {
-      res.status(400).json({ message: 'Missing required worker or account fields.' });
+    // Support both lowercase and uppercase payloads
+    const username = req.body.username || (email ? email.split('@')[0] : undefined);
+    const proficienciesInput = req.body.proficiencies ?? req.body.Proficiencies ?? [];
+    const accommodationsInput = req.body.accommodations ?? req.body.Accommodations ?? [];
+
+    // Validate only truly required scalar fields
+    if (!name || !email || !username || !designation) {
+      res.status(400).json({ 
+        message: 'Missing required worker or account fields (name, email, username, designation).' 
+      });
       await session.abortTransaction();
       session.endSession();
       return;
     }
 
-    // Check for duplicate username, email, or userID
+    // Check for duplicate username
     const existingAccount = await Account.findOne({ username: username.toLowerCase() });
     if (existingAccount) {
       res.status(409).json({ message: `Username "${username}" is already in use.` });
@@ -108,18 +111,18 @@ export const createWorker = async (req: Request, res: Response): Promise<void> =
       return;
     }
 
-    // 1. Generate guaranteed unique sequential ID (e.g., WRK-001, WRK-002)
+    // 1. Generate guaranteed unique sequential ID
     const generatedUserId = await getNextCustomId('worker', 'WRK', 3, session);
 
     // 2. Resolve / Create proficiencies
-    const resolvedProficiencyIds = await resolveProficiencyIds(Proficiencies, session);
+    const resolvedProficiencyIds = await resolveProficiencyIds(proficienciesInput, session);
 
-    // 3. Normalize accommodations (filter empty strings / trim)
-    const cleanAccommodations = Array.isArray(Accommodations)
-      ? Accommodations.map(String).map(s => s.trim()).filter(Boolean)
+    // 3. Normalize accommodations
+    const cleanAccommodations = Array.isArray(accommodationsInput)
+      ? accommodationsInput.map(String).map(s => s.trim()).filter(Boolean)
       : [];
 
-    // 4. Create Worker Profile
+    // 4. Create Worker Profile (Make sure field names match your schema)
     const [newWorker] = await Worker.create(
       [
         {
@@ -131,14 +134,15 @@ export const createWorker = async (req: Request, res: Response): Promise<void> =
           weeklyMaxHours,
           currentScheduledHours: 0,
           workedHours: 0,
-          Proficiencies: resolvedProficiencyIds,
-          Accommodations: cleanAccommodations
+          proficiencies: resolvedProficiencyIds, // lowercase matches schema
+          accommodations: cleanAccommodations,    // lowercase matches schema
+          isActive: true
         }
       ],
       { session }
     );
 
-    // 4. Hash Password & Create Linked Account
+    // 5. Hash Password & Create Linked Account
     const hashedPassword = await bcrypt.hash(tempPassword, 10);
     await Account.create(
       [
@@ -157,7 +161,7 @@ export const createWorker = async (req: Request, res: Response): Promise<void> =
     await session.commitTransaction();
     session.endSession();
 
-    // 7. Dispatch the email safely
+    // 6. Dispatch welcome email
     let emailSent = false;
     try {
       await sendWorkerWelcomeEmail({
@@ -168,13 +172,8 @@ export const createWorker = async (req: Request, res: Response): Promise<void> =
       });
       emailSent = true;
     } catch (emailErr) {
-      // Log the email failure, but don't fail the user creation
       console.error('Failed to send welcome email to worker:', emailErr);
     }
-
-    const populatedWorker = await Worker.findById(newWorker._id)
-      .populate('proficiencies', 'name')
-      .lean();
 
     res.status(201).json({
       message: 'Worker and login account created successfully.',
