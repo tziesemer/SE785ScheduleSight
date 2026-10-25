@@ -59,3 +59,7 @@ const AccountSchema = new Schema<IAccount>(
 
 export const Account = mongoose.model<IAccount>('Account', AccountSchema);
 export default Account;
+
+if (!mongoose.models.User) {
+  mongoose.model('User', accountSchema);
+}
