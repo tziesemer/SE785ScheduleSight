@@ -8,6 +8,7 @@ import authRoutes from './routes/auth'
 import workerRoutes from './routes/workerRoutes';
 import workstationRoutes from './routes/workStationRoutes';
 import proficiencyRoutes from './routes/proficiencyRoutes';
+import shiftRoutes from './routes/shiftRoutes';
 
 const bootstrap = async () => {
   await mongo.connect()
@@ -24,6 +25,7 @@ const bootstrap = async () => {
   app.use('/api/workers', workerRoutes);
   app.use('/api/workstations', workstationRoutes);
   app.use('/api/proficiencies', proficiencyRoutes);
+  app.use('/api/shifts', shiftRoutes);
   // add rest of routes here...
 
   app.listen(PORT, () => {
