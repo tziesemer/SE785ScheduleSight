@@ -21,7 +21,7 @@ const bootstrap = async () => {
     res.status(204).end()
   })
 
-  app.use('/auth', authRoutes)
+  app.use('/api/auth', authRoutes)
   app.use('/api/workers', workerRoutes);
   app.use('/api/workstations', workstationRoutes);
   app.use('/api/proficiencies', proficiencyRoutes);

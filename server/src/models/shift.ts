@@ -150,12 +150,12 @@ const shiftSchema = new Schema<IShift>(
     },
     createdBy: {
       type: Schema.Types.ObjectId,
-      ref: 'User',
+      ref: 'Account', // Changed from 'User'
       required: true,
     },
     updatedBy: {
       type: Schema.Types.ObjectId,
-      ref: 'User',
+      ref: 'Account', // Changed from 'User'
     },
   },
   { timestamps: true }
