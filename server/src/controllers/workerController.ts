@@ -1,3 +1,12 @@
+/**
+ * @fileoverview Controller for managing worker profiles and related operations.
+ * @module controllers/workerController.ts
+ * @author Thomas Z McMahon <tz19453n@pace.edu>
+ * @version 0.3
+ */
+
+
+
 import { Request, Response } from 'express';
 import mongoose, { ClientSession } from 'mongoose';
 import bcrypt from 'bcrypt';

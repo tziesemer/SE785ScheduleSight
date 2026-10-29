@@ -1,3 +1,12 @@
+/**
+ * @fileoverview Model for managing workstations, their priority, and category tags.
+ * @module models/Workstation.ts
+ * @author Thomas Z McMahon <tz19453n@pace.edu>
+ * @version 0.3
+ */
+
+
+
 import mongoose, { Schema, Document } from 'mongoose';
 
 export interface IWorkstation extends Document {

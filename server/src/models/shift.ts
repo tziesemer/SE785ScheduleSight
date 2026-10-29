@@ -1,3 +1,12 @@
+/**
+ * @fileoverview Model for managing shift schedules, workstation assignments, and worker assignments.
+ * @module models/shift.ts
+ * @author Thomas Z McMahon <tz19453n@pace.edu>
+ * @version 0.1
+ */
+
+
+
 import mongoose, { Schema, Document, Types } from 'mongoose';
 
 export type WorkerAssignmentStatus =

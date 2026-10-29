@@ -1,4 +1,13 @@
-// models/Counter.ts
+/**
+ * @fileoverview Model for managing sequential counters.
+ * @module models/Counter.ts
+ * @author Thomas Z McMahon <tz19453n@pace.edu>
+ * @version 0.1
+ */
+
+
+
+
 import mongoose, { Schema, Document, ClientSession } from 'mongoose';
 
 export interface ICounter extends Document<string> {

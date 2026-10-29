@@ -1,3 +1,13 @@
+/**
+ * @fileoverview Model for managing notifications and user alerts.
+ * @module models/Notification.ts
+ * @author Thomas Z McMahon <tz19453n@pace.edu>
+ * @version 0.2
+ */
+
+
+
+
 import mongoose, { Schema, Document, Types } from 'mongoose';
 
 export type NotificationType = 'system' | 'shift_trade' | 'schedule_update' | 'alert';

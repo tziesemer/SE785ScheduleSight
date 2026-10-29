@@ -1,3 +1,13 @@
+/**
+ * @fileoverview Model for managing account information and authentication.
+ * @module models/Account.ts
+ * @author Thomas Z McMahon <tz19453n@pace.edu>
+ * @version 0.3
+ */
+
+
+
+
 import mongoose, { Schema, Document, Types } from 'mongoose';
 
 export type AccountStatus = 'active' | 'inactive' | 'suspended' | 'pending';

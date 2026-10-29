@@ -1,4 +1,13 @@
-// middleware/authMiddleware.ts
+/**
+ * @fileoverview Middleware for authenticating and authorizing users based on JWT tokens.
+ * @module middlewares/authMiddleware.ts
+ * @author Thomas Z McMahon <tz19453n@pace.edu>
+ * @version 0.1
+ */
+
+
+
+
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { Account, IAccount } from '../models/Account';

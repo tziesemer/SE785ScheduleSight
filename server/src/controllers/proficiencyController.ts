@@ -1,3 +1,12 @@
+/**
+ * @fileoverview Controller for managing proficiency levels and skills.
+ * @module controllers/proficiencyController.ts
+ * @author Thomas Z McMahon <tz19453n@pace.edu>
+ * @version 0.2
+ */
+
+
+
 import { Request, Response } from 'express';
 import mongoose from 'mongoose';
 import { Proficiency } from '../models/Proficiency';

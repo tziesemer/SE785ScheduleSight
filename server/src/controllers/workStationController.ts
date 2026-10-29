@@ -1,3 +1,12 @@
+/**
+ * @fileoverview Controller for managing workstations, their priority, and category tags.
+ * @module controllers/workStationController.ts
+ * @author Thomas Z McMahon <tz19453n@pace.edu>
+ * @version 0.4
+ */
+
+
+
 import { Request, Response } from 'express';
 import mongoose from 'mongoose';
 import bcrypt from 'bcrypt';

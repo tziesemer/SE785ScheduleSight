@@ -1,3 +1,11 @@
+/**
+ * @fileoverview Routes for managing shift schedules, workstation assignments, and worker assignments.
+ * @module routes/shiftRoutes.ts
+ * @author Thomas Z McMahon <tz19453n@pace.edu>
+ * @version 0.2
+ */
+
+
 import { Router } from 'express';
 import {
   getShiftById,

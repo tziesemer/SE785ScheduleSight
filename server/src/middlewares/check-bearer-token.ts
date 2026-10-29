@@ -1,3 +1,12 @@
+/**
+ * @fileoverview Middleware for checking Bearer tokens.
+ * @module middlewares/check-bearer-token.ts
+ * @author Thomas Z McMahon <tz19453n@pace.edu>
+ * @version 0.1
+ */
+
+
+
 import { type RequestHandler } from 'express'
 import jwt from '../utils/jwt'
 

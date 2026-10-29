@@ -1,3 +1,14 @@
+/**
+ * @fileoverview Entry point for the server application, initializing the Express app, connecting to MongoDB, and setting up routes.
+ * @module index.ts
+ * @author Thomas Z McMahon <tz19453n@pace.edu>
+ * @version 0.5
+ */
+
+
+
+
+
 import dotenv from 'dotenv'
 dotenv.config()
 
@@ -9,6 +20,7 @@ import workerRoutes from './routes/workerRoutes';
 import workstationRoutes from './routes/workStationRoutes';
 import proficiencyRoutes from './routes/proficiencyRoutes';
 import shiftRoutes from './routes/shiftRoutes';
+import scheduleRequestRoutes from './routes/scheduleRequestRoutes';
 
 const bootstrap = async () => {
   await mongo.connect()
@@ -26,6 +38,7 @@ const bootstrap = async () => {
   app.use('/api/workstations', workstationRoutes);
   app.use('/api/proficiencies', proficiencyRoutes);
   app.use('/api/shifts', shiftRoutes);
+  app.use('/api/schedule-requests', scheduleRequestRoutes);
   // add rest of routes here...
 
   app.listen(PORT, () => {

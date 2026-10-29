@@ -1,3 +1,11 @@
+/**
+ * @fileoverview Routes for handling authentication logic.
+ * @module routes/auth.ts
+ * @author Thomas Z McMahon <tz19453n@pace.edu>
+ * @version 0.2
+ */
+
+
 import { Router, Request, Response } from 'express';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';

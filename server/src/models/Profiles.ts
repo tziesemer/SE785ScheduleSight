@@ -1,4 +1,12 @@
-// models/profiles.ts
+/**
+ * @fileoverview Controller managing user profiles for Managers, Workers, and Admins.
+ * @module models/Profiles.ts
+ * @author Thomas Z McMahon <tz19453n@pace.edu>
+ * @version 0.4
+ */
+
+
+
 import mongoose, { Schema, Document, Types } from 'mongoose';
 import { IProficiency } from './Proficiency';
 

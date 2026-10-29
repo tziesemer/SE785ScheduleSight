@@ -1,3 +1,12 @@
+/**
+ * @fileoverview Controller for managing shift schedules, workstation assignments, and worker assignments.
+ * @module controllers/shiftController.ts
+ * @author Thomas Z McMahon <tz19453n@pace.edu>
+ * @version 0.2
+ */
+
+
+
 import { Request, Response } from 'express';
 import mongoose from 'mongoose';
 import { Shift, IShift } from '../models/shift';

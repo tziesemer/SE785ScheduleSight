@@ -1,3 +1,12 @@
+/**
+ * @fileoverview Routes for managing workstations, their priority, and category tags.
+ * @module routes/workStationRoutes.ts
+ * @author Thomas Z McMahon <tz19453n@pace.edu>
+ * @version 0.1
+ */
+
+
+
 import { Router } from 'express';
 import {
     createWorkstation,
