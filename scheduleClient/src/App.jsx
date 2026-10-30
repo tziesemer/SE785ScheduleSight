@@ -5,10 +5,15 @@ import {
 } from "react-router-dom";
 
 import Login from "./pages/Login/Login";
+import MyShifts from "./pages/MyShifts/MyShifts";
 import Today from "./pages/Today/Today";
 import Workers from "./pages/Workers/Workers";
 import WorkerProfile from "./pages/Workers/WorkerProfile";
 import Workstations from "./pages/Workstations/Workstations";
+import RoleGuard from "./routes/RoleGuard";
+import { MANAGER_ROLES, WORKER_ROLES } from "./utils/roles";
+
+import AuthGuard from "./routes/AuthGuard";
 import ShiftDetails from "./pages/ShiftDetails/ShiftDetails";
 import Schedules from "./pages/Schedules/Schedules";
 import ChangePassword from "./pages/ChangePassword/ChangePassword";
@@ -32,57 +37,34 @@ function App() {
           element={<Login />}
         />
 
+        {/* --- manager/admin pages --- */}
         <Route
           path="/change-password"
           element={
             <ChangePassword />
           }
         />
-
-        {/* Shared */}
-
         <Route
           path="/today"
-          element={
-            <AuthGuard>
-              <Today />
-            </AuthGuard>
-          }
+          element={<RoleGuard allow={MANAGER_ROLES}><Today /></RoleGuard>}
         />
-
-        {/* Admin / Manager */}
-
         <Route
           path="/workers"
-          element={
-            <AuthGuard>
-            
-                <Workers />
-           
-            </AuthGuard>
-          }
+          element={<RoleGuard allow={MANAGER_ROLES}><Workers /></RoleGuard>}
         />
-
         <Route
           path="/workers/:id"
-          element={
-            <AuthGuard>
-           
-                <WorkerProfile />
-           
-            </AuthGuard>
-          }
+          element={<RoleGuard allow={MANAGER_ROLES}><WorkerProfile /></RoleGuard>}
         />
-
         <Route
           path="/workstations"
-          element={
-            <AuthGuard>
-           
-                <Workstations />
-           
-            </AuthGuard>
-          }
+          element={<RoleGuard allow={MANAGER_ROLES}><Workstations /></RoleGuard>}
+        />
+
+        {/* --- worker pages --- */}
+        <Route
+          path="/my-shifts"
+          element={<RoleGuard allow={WORKER_ROLES}><MyShifts /></RoleGuard>}
         />
 
         <Route
