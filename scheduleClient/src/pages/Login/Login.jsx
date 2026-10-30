@@ -18,18 +18,30 @@ function Login() {
         try {
             setLoading(true);
             const response = await api.post(
-                "/auth/login",
+                "api/auth/login",
                 {
                     identifier: email,
                     password,
                 }
             );
 
-            localStorage.setItem(
-                "authToken",
-                response.data.token
-            );
-            navigate("/workstations");
+            if (response.data.mustChangePassword) {
+
+                localStorage.setItem(
+                    "tempToken",
+                    response.data.tempToken
+                );
+
+                navigate("/change-password");
+
+            } else {
+
+                localStorage.setItem(
+                    "authToken",
+                    response.data.token
+                );
+                navigate("/workstations");
+            }
         } catch (error) {
             console.error(error);
 
