@@ -23,15 +23,23 @@ export const createShift = async (payload) => {
   return response.data;
 };
 
-export const addWorkstationRequirement = async (
+export const addWorkstationRequirement = async (shiftId, payload) => {
+  const response = await api.post(
+    `/api/shifts/${shiftId}/workstations`,
+    payload,
+  );
+
+  return response.data;
+};
+export const assignWorker = async (
   shiftId,
-  workstationId,
-  requiredWorkers,
+  workstationAssignmentId,
+  payload,
 ) => {
-  const response = await api.post(`/api/shifts/${shiftId}/workstations`, {
-    workstationId,
-    requiredWorkers,
-  });
+  const response = await api.post(
+    `/api/shifts/${shiftId}/workstations/${workstationAssignmentId}/assignments`,
+    payload,
+  );
 
   return response.data;
 };
