@@ -2,7 +2,7 @@
  * @fileoverview Controller for managing shift schedules, workstation assignments, and worker assignments.
  * @module controllers/shiftController.ts
  * @author Thomas Z McMahon <tz19453n@pace.edu>
- * @version 0.2
+ * @version 0.3
  */
 
 
@@ -463,6 +463,11 @@ export const getWorkerSchedule = async (req: Request, res: Response): Promise<vo
     const { workerId } = req.params;
     const { start, end } = req.query;
 
+    if (!workerId || !mongoose.Types.ObjectId.isValid(workerId)) {
+      res.status(400).json({ message: 'Provide a valid workerId.' });
+      return;
+    }
+
     if (!start || !end || !isValidDateRange(start, end)) {
       res.status(400).json({ message: 'Provide valid start and end query parameters.' });
       return;
@@ -472,57 +477,82 @@ export const getWorkerSchedule = async (req: Request, res: Response): Promise<vo
       status: { $nin: ['cancelled'] },
       startsAt: { $lt: new Date(String(end)) },
       endsAt: { $gt: new Date(String(start)) },
-      workstationAssignments: {
+      'workstationAssignments.assignments': {
         $elemMatch: {
-          assignments: {
-            $elemMatch: {
-              workerId: new mongoose.Types.ObjectId(workerId),
-              status: { $nin: ['cancelled'] },
-            },
-          },
+          workerId: new mongoose.Types.ObjectId(workerId),
+          status: { $nin: ['cancelled'] },
         },
       },
     })
       .populate('workstationAssignments.workstationId', 'name')
       .sort({ startsAt: 1 });
 
-    const assignments: any[] = [];
-    for (const shift of shifts) {
+    let grandTotalScheduledMinutes = 0;
+    const allAssignments: any[] = [];
+
+    // Group items by shift so the UI can render full shift cards
+    const scheduledShifts = shifts.map((shift: any) => {
+      let shiftWorkerMinutes = 0;
+      const workerAssignmentsOnShift: any[] = [];
+
       for (const workstationRequirement of shift.workstationAssignments) {
         for (const assignment of workstationRequirement.assignments) {
-          if (assignment.workerId.toString() === workerId && assignment.status !== 'cancelled') {
+          if (
+            assignment.workerId?.toString() === workerId &&
+            assignment.status !== 'cancelled'
+          ) {
             const workstationData: any = workstationRequirement.workstationId;
-            assignments.push({
+            const scheduledMins = getAssignmentMinutes(assignment);
+
+            shiftWorkerMinutes += scheduledMins;
+
+            const assignmentPayload = {
               shiftId: shift._id,
               shiftName: shift.name,
               shiftStatus: shift.status,
-              workstationId: workstationData._id,
-              workstationName: workstationData.name,
+              requirementId: workstationRequirement._id,
+              workstationId: workstationData?._id || workstationRequirement.workstationId,
+              workstationName: workstationData?.name || 'Unassigned Station',
               assignmentId: assignment._id,
               startsAt: assignment.startsAt,
               endsAt: assignment.endsAt,
               breakMinutes: assignment.breakMinutes,
-              scheduledMinutes: getAssignmentMinutes(assignment),
+              scheduledMinutes: scheduledMins,
               status: assignment.status,
-            });
+              notes: assignment.notes || '',
+            };
+
+            workerAssignmentsOnShift.push(assignmentPayload);
+            allAssignments.push(assignmentPayload);
           }
         }
       }
-    }
 
-    const totalScheduledMinutes = assignments.reduce(
-      (total, assignment) => total + assignment.scheduledMinutes,
-      0
-    );
+      grandTotalScheduledMinutes += shiftWorkerMinutes;
+
+      return {
+        shiftId: shift._id,
+        shiftName: shift.name,
+        shiftStatus: shift.status,
+        timezone: shift.timezone,
+        startsAt: shift.startsAt,
+        endsAt: shift.endsAt,
+        workerScheduledMinutes: shiftWorkerMinutes,
+        workerScheduledHours: Number((shiftWorkerMinutes / 60).toFixed(2)),
+        assignments: workerAssignmentsOnShift,
+      };
+    });
 
     res.status(200).json({
       workerId,
       range: { start, end },
-      totalScheduledMinutes,
-      totalScheduledHours: totalScheduledMinutes / 60,
-      assignments,
+      totalScheduledMinutes: grandTotalScheduledMinutes,
+      totalScheduledHours: Number((grandTotalScheduledMinutes / 60).toFixed(2)),
+      shifts: scheduledShifts,       // Used by calendar and Time-Off/Swap modals
+      assignments: allAssignments,   // Backwards-compatible flat array
     });
   } catch (error: any) {
     res.status(500).json({ message: 'Unable to retrieve worker schedule.', error: error.message });
   }
 };
+
