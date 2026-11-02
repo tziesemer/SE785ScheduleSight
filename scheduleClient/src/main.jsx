@@ -3,6 +3,7 @@ import ReactDOM from "react-dom/client";
 import { ThemeProvider } from "@mui/material/styles";
 import App from "./App";
 import { theme } from "./theme/theme";
+import { ToastContainer } from "react-toastify";
 
 ReactDOM.createRoot(
   document.getElementById("root")
@@ -10,6 +11,7 @@ ReactDOM.createRoot(
   <React.StrictMode>
     <ThemeProvider theme={theme}>
       <App />
+      <ToastContainer />
     </ThemeProvider>
   </React.StrictMode>
 );

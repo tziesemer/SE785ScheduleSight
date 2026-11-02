@@ -1,175 +1,101 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { toast } from "react-toastify";
 
 import "../../styles/auth.css";
 import api from "../../services/api";
 
 function ChangePassword() {
+  const navigate = useNavigate();
 
-    const navigate = useNavigate();
+  const [password, setPassword] = useState("");
 
-    const [password, setPassword] =
-        useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
 
-    const [confirmPassword,
-        setConfirmPassword] =
-        useState("");
+  const [loading, setLoading] = useState(false);
 
-    const [loading,
-        setLoading] =
-        useState(false);
+  useEffect(() => {
+    const tempToken = localStorage.getItem("tempToken");
 
-    useEffect(() => {
+    if (!tempToken) {
+      navigate("/");
+    }
+  }, [navigate]);
 
-        const tempToken =
-            localStorage.getItem(
-                "tempToken"
-            );
+  const handleSubmit = async (event) => {
+    event.preventDefault();
 
-        if (!tempToken) {
-            navigate("/");
-        }
+    if (password !== confirmPassword) {
+      toast.error("Passwords do not match.");
 
-    }, [navigate]);
+      return;
+    }
 
-    const handleSubmit =
-        async (event) => {
+    try {
+      setLoading(true);
 
-            event.preventDefault();
+      const tempToken = localStorage.getItem("tempToken");
 
-            if (
-                password !== confirmPassword
-            ) {
+      await api.post("/api/auth/change-password", {
+        tempToken,
+        newPassword: password,
+      });
 
-                alert(
-                    "Passwords do not match."
-                );
+      localStorage.removeItem("tempToken");
 
-                return;
-            }
+      toast.success("Password updated successfully. Please log in again.");
 
-            try {
+      navigate("/");
+    } catch (error) {
+      console.error(error);
 
-                setLoading(true);
+      toast.error(error?.response?.data?.message || "Password change failed.");
+    } finally {
+      setLoading(false);
+    }
+  };
 
-                const tempToken =
-                    localStorage.getItem(
-                        "tempToken"
-                    );
+  return (
+    <div className="auth-page">
+      <div className="auth-card">
+        <h1 className="auth-title">Change Password</h1>
 
-                await api.post(
-                    "/api/auth/change-password",
-                    {
-                        tempToken,
-                        newPassword:
-                            password,
-                    }
-                );
+        <p className="auth-subtitle">
+          You must create a new password before accessing ScheduleSight.
+        </p>
 
-                localStorage.removeItem(
-                    "tempToken"
-                );
+        <form onSubmit={handleSubmit}>
+          <div className="auth-field">
+            <label>New Password</label>
 
-                alert(
-                    "Password updated successfully. Please log in again."
-                );
+            <input
+              className="auth-input"
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+            />
+          </div>
 
-                navigate("/");
+          <div className="auth-field">
+            <label>Confirm Password</label>
 
-            } catch (error) {
+            <input
+              className="auth-input"
+              type="password"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              required
+            />
+          </div>
 
-                console.error(error);
-
-                alert(
-                    error?.response?.data?.message ||
-                    "Password change failed."
-                );
-
-            } finally {
-
-                setLoading(false);
-
-            }
-
-        };
-
-    return (
-        <div className="auth-page">
-
-            <div className="auth-card">
-
-                <h1 className="auth-title">
-                    Change Password
-                </h1>
-
-                <p className="auth-subtitle">
-                    You must create a new password before accessing ScheduleSight.
-                </p>
-
-                <form onSubmit={handleSubmit}>
-
-                    <div className="auth-field">
-
-                        <label>
-                            New Password
-                        </label>
-
-                        <input
-                            className="auth-input"
-                            type="password"
-                            value={password}
-                            onChange={(e) =>
-                                setPassword(
-                                    e.target.value
-                                )
-                            }
-                            required
-                        />
-
-                    </div>
-
-                    <div className="auth-field">
-
-                        <label>
-                            Confirm Password
-                        </label>
-
-                        <input
-                            className="auth-input"
-                            type="password"
-                            value={
-                                confirmPassword
-                            }
-                            onChange={(e) =>
-                                setConfirmPassword(
-                                    e.target.value
-                                )
-                            }
-                            required
-                        />
-
-                    </div>
-
-                    <button
-                        className="auth-button"
-                        type="submit"
-                        disabled={loading}
-                    >
-
-                        {
-                            loading
-                                ? "Updating..."
-                                : "Change Password"
-                        }
-
-                    </button>
-
-                </form>
-
-            </div>
-
-        </div>
-    );
+          <button className="auth-button" type="submit" disabled={loading}>
+            {loading ? "Updating..." : "Change Password"}
+          </button>
+        </form>
+      </div>
+    </div>
+  );
 }
 
 export default ChangePassword;
