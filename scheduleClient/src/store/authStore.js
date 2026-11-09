@@ -1,20 +1,32 @@
 import { create } from "zustand";
 
+const TOKEN_KEY = "authToken";
+const ACCOUNT_KEY = "authAccount";
+
+function readSavedAccount() {
+  try {
+    const raw = localStorage.getItem(ACCOUNT_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
 const useAuthStore = create((set) => ({
-  user: null,
-  token: null,
+  account: readSavedAccount(),
+  token: localStorage.getItem(TOKEN_KEY),
 
-  login: (user, token) =>
-    set({
-      user,
-      token,
-    }),
+  login: (account, token) => {
+    localStorage.setItem(TOKEN_KEY, token);
+    localStorage.setItem(ACCOUNT_KEY, JSON.stringify(account));
+    set({ account, token });
+  },
 
-  logout: () =>
-    set({
-      user: null,
-      token: null,
-    }),
+  logout: () => {
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(ACCOUNT_KEY);
+    set({ account: null, token: null });
+  }
 }));
 
 export default useAuthStore;
