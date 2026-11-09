@@ -16,6 +16,7 @@ export class NotificationController {
   static async getNotifications(req: Request, res: Response): Promise<void> {
     try {
       const account = req.user;
+  
 
       if (!account || !account.profile) {
         res.status(401).json({ message: 'Authentication required. Missing user profile.' });
@@ -25,6 +26,10 @@ export class NotificationController {
       const page = Math.max(1, parseInt(req.query.page as string) || 1);
       const limit = Math.max(1, Math.min(100, parseInt(req.query.limit as string) || 20));
       const recipientID = account.profile.toString();
+
+      console.log('--- DEBUG NOTIFICATIONS QUERY ---');
+      console.log('req.user:', req.user);
+      console.log('Searching for recipientID:', account.profile.toString());
 
       // Parallelize running log fetch and unread alert count
       const [notifications, unreadCount, totalCount] = await Promise.all([
