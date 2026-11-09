@@ -84,15 +84,14 @@ router.post('/login', async (req: Request, res: Response): Promise<void> => {
 
     // 6. Generate standardized JWT payload compatible with authMiddleware
     const jwtSecret = process.env.JWT_SECRET || 'fallback_secret_key';
-    const profileObj = account.profile as any;
+    const profileId = (account.profile as any)?._id?.toString() || account.profile?.toString();
 
     const token = jwt.sign(
       {
         accountId: account._id,
         accountType: account.accountType,
         role: account.accountType,
-        profileId: profileObj?._id,
-        userID: profileObj?.userID || profileObj?._id?.toString()
+        profileId: profileId
       },
       jwtSecret,
       { expiresIn: '8h' }
@@ -127,6 +126,7 @@ router.post('/change-password', async (req: Request, res: Response): Promise<voi
 
     const jwtSecret = process.env.JWT_SECRET || 'fallback_secret_key';
 
+
     // Verify temp token
     const decoded = jwt.verify(tempToken, jwtSecret) as any;
     if (decoded.scope !== 'FORCE_PASSWORD_CHANGE') {
@@ -146,7 +146,7 @@ router.post('/change-password', async (req: Request, res: Response): Promise<voi
     account.mustChangePassword = false;
     await account.save();
 
-    const profileObj = account.profile as any;
+    const profileId = (account.profile as any)?._id?.toString() || account.profile?.toString();
 
     // Issue standardized full token so user is automatically logged in
     const fullToken = jwt.sign(
@@ -154,8 +154,7 @@ router.post('/change-password', async (req: Request, res: Response): Promise<voi
         accountId: account._id, 
         accountType: account.accountType,
         role: account.accountType,
-        profileId: profileObj?._id,
-        userID: profileObj?.userID || profileObj?._id?.toString()
+        profileId: profileId
       },
       jwtSecret,
       { expiresIn: '8h' }

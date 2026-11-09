@@ -9,36 +9,28 @@ import { Request, Response } from 'express';
 import { Notification } from '../models/Notification';
 
 export class NotificationController {
-  /**
+ /**
  * GET /api/notifications
- * Fetches persistent notification history and unread badge count using the profile business userID (e.g., ADM-001)
+ * Fetches persistent notification history and unread badge count using MongoDB profile ObjectId
  */
 static async getNotifications(req: Request, res: Response): Promise<void> {
   try {
     const account = req.user;
-    let profile: any;
-    
 
     if (!account || !account.profile) {
       res.status(401).json({ message: 'Authentication required. Missing user profile.' });
       return;
     }
-    else{
-      const profile = account.profile as any;
-    }
+
+    // Extract raw ObjectId string (works whether profile is populated object or unpopulated ObjectId)
+    const profileObj = account.profile as any;
+    const recipientID = profileObj._id ? profileObj._id.toString() : profileObj.toString();
 
     const page = Math.max(1, parseInt(req.query.page as string) || 1);
     const limit = Math.max(1, Math.min(100, parseInt(req.query.limit as string) || 20));
 
-    // Priority: Use custom business userID (e.g., ADM-001), fallback to Mongo _id string
-    const recipientID: string = profile?.userID 
-        ? profile.userID 
-        : profile?._id?.toString() || profile?.toString();
-
-    // Query match condition supporting exact match on business ID (ADM-001)
     const query = { recipientID };
 
-    // Run running log query and unread count in parallel
     const [notifications, unreadCount, totalCount] = await Promise.all([
       Notification.find(query)
         .sort({ createdAt: -1 })
