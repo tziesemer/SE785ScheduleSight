@@ -2,20 +2,12 @@
  * @fileoverview Middleware for authenticating and authorizing users based on JWT tokens.
  * @module middlewares/authMiddleware.ts
  * @author Thomas Z McMahon <tz19453n@pace.edu>
- * @version 0.1
+ * @version 0.3
  */
 
-
-
-
-import { Request, Response, NextFunction } from 'express';
+import { Request, Response, NextFunction, RequestHandler } from 'express';
 import jwt from 'jsonwebtoken';
 import { Account, IAccount } from '../models/Account';
-
-// Extend Express Request to include the authenticated user/account
-export interface AuthenticatedRequest extends Request {
-  user?: IAccount;
-}
 
 interface JwtPayload {
   accountId: string;
@@ -27,14 +19,13 @@ interface JwtPayload {
  * Verifies the JWT Bearer token from the Authorization header
  * and attaches the account document to req.user
  */
-export const protect = async (
-  req: AuthenticatedRequest,
+export const protect: RequestHandler = async (
+  req: Request,
   res: Response,
   next: NextFunction
 ): Promise<void> => {
   let token: string | undefined;
 
-  // Extract Bearer token from Authorization header
   if (req.headers.authorization && req.headers.authorization.startsWith('Bearer ')) {
     token = req.headers.authorization.split(' ')[1];
   }
@@ -50,7 +41,6 @@ export const protect = async (
       process.env.JWT_SECRET || 'fallback_secret'
     ) as JwtPayload;
 
-    // Reject tokens that were only issued for temporary password reset
     if (decoded.scope === 'FORCE_PASSWORD_CHANGE') {
       res.status(403).json({
         message: 'Password change required before accessing this resource.',
@@ -58,7 +48,6 @@ export const protect = async (
       return;
     }
 
-    // Look up the account associated with the token
     const account = await Account.findById(decoded.accountId).select('-password');
 
     if (!account) {
@@ -66,13 +55,12 @@ export const protect = async (
       return;
     }
 
-    // Reject deactivated accounts
     if (account.accountStatus === 'inactive') {
       res.status(403).json({ message: 'This account has been deactivated.' });
       return;
     }
 
-    // Attach account to req.user for downstream controllers
+    // Attach account document directly to req.user
     req.user = account;
     next();
   } catch (error: any) {
@@ -87,8 +75,8 @@ export const protect = async (
 /**
  * Restricts access to Manager or Admin account types
  */
-export const managerOnly = (
-  req: AuthenticatedRequest,
+export const managerOnly: RequestHandler = (
+  req: Request,
   res: Response,
   next: NextFunction
 ): void => {

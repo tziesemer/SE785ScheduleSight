@@ -8,7 +8,9 @@
     "resolveJsonModule": true,
     "esModuleInterop": true,
     "outDir": "dist",
-    "rootDir": "src"
+    "rootDir": "src",
+    "moduleResolution": "node",
+    "ignoreDeprecations": "6.0"
   },
   "include": ["src", "src/Seed.ts", "Seed.js"],
   "exclude": ["node_modules", "dist"]
