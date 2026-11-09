@@ -271,14 +271,19 @@ export const reviewScheduleRequest = async (req: Request, res: Response): Promis
     }
 
     const account = req.user;
+    let profileId: string;
+    
     if (!account) {
       res.status(401).json({ message: 'Authentication required.' });
       return;
     }
+    else{
+      profileId = (account.profile as any).userID || (account.profile as any)._id?.toString() || account.profile?.toString();
+    }
 
     if (decision === 'approve') {
       // Execute atomic schedule mutation transaction (pull worker or swap assignments)
-      const updatedRequest = await ScheduleMutationService.approveRequest(id, account.profile.toString());
+      const updatedRequest = await ScheduleMutationService.approveRequest(id, profileId);
       res.status(200).json({ message: 'Schedule request approved and schedule updated.', request: updatedRequest });
     } else {
       const request = await ScheduleRequest.findById(id);
@@ -288,7 +293,7 @@ export const reviewScheduleRequest = async (req: Request, res: Response): Promis
       }
 
       request.status = 'rejected';
-      request.managerReviewerId = new mongoose.Types.ObjectId(account.profile.toString());
+      request.managerReviewerId = new mongoose.Types.ObjectId(profileId);
       request.rejectionReason = rejectionReason || 'Rejected by manager';
       await request.save();
 
