@@ -2,12 +2,12 @@
  * @fileoverview Middleware for authenticating and authorizing users based on JWT tokens.
  * @module middlewares/authMiddleware.ts
  * @author Thomas Z McMahon <tz19453n@pace.edu>
- * @version 0.3
+ * @version 0.4
  */
 
 import { Request, Response, NextFunction, RequestHandler } from 'express';
 import jwt from 'jsonwebtoken';
-import { Account, IAccount } from '../models/Account';
+import { Account } from '../models/Account';
 
 interface JwtPayload {
   accountId: string;
@@ -16,8 +16,9 @@ interface JwtPayload {
 }
 
 /**
- * Verifies the JWT Bearer token from the Authorization header
- * and attaches the account document to req.user
+ * Verifies the JWT Bearer token from the Authorization header,
+ * populates the polymorphic profile document (Worker/Manager/Admin),
+ * and attaches the account document to req.user.
  */
 export const protect: RequestHandler = async (
   req: Request,
@@ -48,7 +49,10 @@ export const protect: RequestHandler = async (
       return;
     }
 
-    const account = await Account.findById(decoded.accountId).select('-password');
+    // Populate the polymorphic profile reference to hydrate fields like profile.userID
+    const account = await Account.findById(decoded.accountId)
+      .select('-password')
+      .populate('profile');
 
     if (!account) {
       res.status(401).json({ message: 'User account no longer exists.' });
@@ -60,7 +64,8 @@ export const protect: RequestHandler = async (
       return;
     }
 
-    // Attach account document directly to req.user
+    // Attach populated account document directly to req.user
+    
     req.user = account;
     next();
   } catch (error: any) {
