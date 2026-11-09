@@ -2,24 +2,22 @@
  * @fileoverview Routes for handling authentication logic.
  * @module routes/auth.ts
  * @author Thomas Z McMahon <tz19453n@pace.edu>
- * @version 0.2
+ * @version 0.3
  */
-
 
 import { Router, Request, Response } from 'express';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
-import Account from '../models/Account';
-import { Admin, Manager, Worker } from '../models/Profiles'; // Adjust relative path if needed
+import { Account } from '../models/Account';
+import { Admin, Manager, Worker } from '../models/Profiles';
 
 const router = Router();
 
-// Endpoint: POST /auth/login
+// Endpoint: POST /api/auth/login
 router.post('/login', async (req: Request, res: Response): Promise<void> => {
   try {
     const { identifier, password } = req.body; 
     // "identifier" can be either username or email from the frontend form
-
 
     if (!identifier || !password) {
       res.status(400).json({ message: 'Username/Email and password are required.' });
@@ -31,14 +29,16 @@ router.post('/login', async (req: Request, res: Response): Promise<void> => {
     // 1. Look up the Account by username first
     let account = await Account.findOne({ username: cleanIdentifier }).populate('profile');
 
-    // 2. If not found by username, check if the identifier matches the email on the profile
+    // 2. If not found by username, look up the profile by email across Worker/Manager/Admin collections
     if (!account) {
-      // Find all accounts, or populate profile and find matching email
-      // To keep query fast, search through populated profile or query directly:
-      const allAccounts = await Account.find().populate('profile');
-      account = allAccounts.find(
-        (acc: any) => acc.profile && acc.profile.email?.toLowerCase() === cleanIdentifier
-      ) || null;
+      const matchedProfile = 
+        (await Worker.findOne({ email: cleanIdentifier })) ||
+        (await Manager.findOne({ email: cleanIdentifier })) ||
+        (await Admin.findOne({ email: cleanIdentifier }));
+
+      if (matchedProfile) {
+        account = await Account.findOne({ profile: matchedProfile._id }).populate('profile');
+      }
     }
 
     if (!account) {
@@ -60,33 +60,39 @@ router.post('/login', async (req: Request, res: Response): Promise<void> => {
     }
 
     // Intercept if they must change password
-  if (account.mustChangePassword) {
-    // Issue a short-lived token scoped ONLY for changing password
-    const tempToken = jwt.sign(
-      { accountId: account._id, scope: 'FORCE_PASSWORD_CHANGE' },
-      process.env.JWT_SECRET!,
-      { expiresIn: '15m' }
-    );
+    if (account.mustChangePassword) {
+      const tempToken = jwt.sign(
+        { 
+          accountId: account._id, 
+          scope: 'FORCE_PASSWORD_CHANGE' 
+        },
+        process.env.JWT_SECRET || 'fallback_secret_key',
+        { expiresIn: '15m' }
+      );
 
-    res.status(200).json({
-      mustChangePassword: true,
-      message: 'Password change required before proceeding.',
-      tempToken
-    });
-    return;
-  }
+      res.status(200).json({
+        mustChangePassword: true,
+        message: 'Password change required before proceeding.',
+        tempToken
+      });
+      return;
+    }
 
     // 5. Update lastLogin timestamp
     account.lastLogin = new Date();
     await account.save();
 
-    // 6. Generate JWT (store secret in your .env)
+    // 6. Generate standardized JWT payload compatible with authMiddleware
     const jwtSecret = process.env.JWT_SECRET || 'fallback_secret_key';
+    const profileObj = account.profile as any;
+
     const token = jwt.sign(
       {
         accountId: account._id,
         accountType: account.accountType,
-        profileId: (account.profile as any)?._id
+        role: account.accountType,
+        profileId: profileObj?._id,
+        userID: profileObj?.userID || profileObj?._id?.toString()
       },
       jwtSecret,
       { expiresIn: '8h' }
@@ -109,7 +115,7 @@ router.post('/login', async (req: Request, res: Response): Promise<void> => {
   }
 });
 
-// controllers/authController.ts
+// Endpoint: POST /api/auth/change-password
 router.post('/change-password', async (req: Request, res: Response): Promise<void> => {
   try {
     const { tempToken, newPassword } = req.body;
@@ -119,14 +125,16 @@ router.post('/change-password', async (req: Request, res: Response): Promise<voi
       return;
     }
 
+    const jwtSecret = process.env.JWT_SECRET || 'fallback_secret_key';
+
     // Verify temp token
-    const decoded = jwt.verify(tempToken, process.env.JWT_SECRET!) as any;
+    const decoded = jwt.verify(tempToken, jwtSecret) as any;
     if (decoded.scope !== 'FORCE_PASSWORD_CHANGE') {
       res.status(403).json({ message: 'Invalid token scope.' });
       return;
     }
 
-    const account = await Account.findById(decoded.accountId);
+    const account = await Account.findById(decoded.accountId).populate('profile');
     if (!account) {
       res.status(404).json({ message: 'Account not found.' });
       return;
@@ -138,10 +146,18 @@ router.post('/change-password', async (req: Request, res: Response): Promise<voi
     account.mustChangePassword = false;
     await account.save();
 
-    // Now issue full standard token so user is automatically logged in
+    const profileObj = account.profile as any;
+
+    // Issue standardized full token so user is automatically logged in
     const fullToken = jwt.sign(
-      { accountId: account._id, role: account.accountType },
-      process.env.JWT_SECRET!,
+      { 
+        accountId: account._id, 
+        accountType: account.accountType,
+        role: account.accountType,
+        profileId: profileObj?._id,
+        userID: profileObj?.userID || profileObj?._id?.toString()
+      },
+      jwtSecret,
       { expiresIn: '8h' }
     );
 
