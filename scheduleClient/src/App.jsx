@@ -1,13 +1,11 @@
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 
 import Login from "./pages/Login/Login";
-import MyShifts from "./pages/MyShifts/MyShifts";
 import Today from "./pages/Today/Today";
 import Workers from "./pages/Workers/Workers";
 import WorkerProfile from "./pages/Workers/WorkerProfile";
 import Workstations from "./pages/Workstations/Workstations";
-import RoleGuard from "./routes/RoleGuard";
-import { MANAGER_ROLES, WORKER_ROLES } from "./utils/roles";
+import AuthGuard from "./routes/AuthGuard";
 
 import AuthGuard from "./routes/AuthGuard";
 import ShiftDetails from "./pages/ShiftDetails/ShiftDetails";
@@ -22,28 +20,24 @@ function App() {
           element={<Login />}
         />
 
-        {/* --- manager/admin pages --- */}
         <Route
           path="/today"
-          element={<RoleGuard allow={MANAGER_ROLES}><Today /></RoleGuard>}
-        />
-        <Route
-          path="/workers"
-          element={<RoleGuard allow={MANAGER_ROLES}><Workers /></RoleGuard>}
-        />
-        <Route
-          path="/workers/:id"
-          element={<RoleGuard allow={MANAGER_ROLES}><WorkerProfile /></RoleGuard>}
-        />
-        <Route
-          path="/workstations"
-          element={<RoleGuard allow={MANAGER_ROLES}><Workstations /></RoleGuard>}
+          element={<AuthGuard><Today /></AuthGuard>}
         />
 
-        {/* --- worker pages --- */}
         <Route
-          path="/my-shifts"
-          element={<RoleGuard allow={WORKER_ROLES}><MyShifts /></RoleGuard>}
+          path="/workers"
+          element={<Workers />}
+        />
+
+        <Route
+          path="/workers/:id"
+          element={<WorkerProfile />}
+        />
+
+        <Route
+          path="/workstations"
+          element={<AuthGuard><Workstations /></AuthGuard>}
         />
         <Route
           path="/schedules"

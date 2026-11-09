@@ -3,8 +3,6 @@ import "../../styles/auth.css";
 import { useNavigate } from "react-router-dom";
 import api from "../../services/api";
 import useAuthStore from "../../store/authStore";
-import { homePathFor } from "../../utils/roles";
-
 function Login() {
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
@@ -26,12 +24,12 @@ function Login() {
                     password,
                 }
             );
-            
-            const { token, account } = response.data;
-            login(account, token);
 
-            // workers land on "My Shifts" and managers/admins on "Workers"
-            navigate(homePathFor(account.accountType), { replace: true });
+            localStorage.setItem(
+                "authToken",
+                response.data.token
+            );
+            navigate("/workstations");
         } catch (error) {
             console.error(error);
 
