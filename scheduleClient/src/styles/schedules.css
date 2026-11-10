@@ -289,3 +289,128 @@
 .assign-worker-btn:hover {
   opacity: 0.9;
 }
+.secondary-btn {
+    background: #f1f5f9;
+
+    color: #334155;
+
+    border: 1px solid #cbd5e1;
+
+    border-radius: 8px;
+
+    padding: 10px 16px;
+
+    cursor: pointer;
+
+    font-weight: 600;
+
+    transition: all 0.2s ease;
+}
+
+.secondary-btn:hover {
+    background: #e2e8f0;
+}
+.worker-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    gap: 12px;
+
+    padding: 10px 12px;
+
+    background: #f8fafc;
+
+    border: 1px solid #e2e8f0;
+
+    border-radius: 8px;
+    margin-top: 8px;
+    margin-bottom: 8px;
+}
+
+.worker-name {
+    flex: 1;
+
+    font-weight: 500;
+
+    color: #1e293b;
+}
+
+.worker-role {
+    color: #64748b;
+
+    font-size: 12px;
+
+    min-width: 120px;
+
+    text-align: center;
+}
+
+.danger-btn {
+    background: #dc2626;
+
+    color: white;
+
+    border: none;
+
+    border-radius: 6px;
+
+    padding: 6px 12px;
+
+    cursor: pointer;
+
+    font-size: 12px;
+
+    font-weight: 600;
+
+    white-space: nowrap;
+}
+
+.danger-btn:hover {
+    background: #b91c1c;
+}
+.remove-worker-icon {
+    color: #dc2626;
+
+    cursor: pointer;
+
+    font-size: 14px;
+
+    transition: 0.2s ease;
+}
+
+.remove-worker-icon:hover {
+    color: #991b1b;
+
+    transform: scale(1.15);
+}
+.status-badge {
+    display: inline-block;
+
+    padding: 6px 12px;
+
+    border-radius: 999px;
+
+    font-size: 12px;
+
+    font-weight: 600;
+
+    text-transform: capitalize;
+
+    margin-top: 10px;
+}
+
+.status-badge.draft {
+    background: #fef3c7;
+    color: #92400e;
+}
+
+.status-badge.published {
+    background: #dcfce7;
+    color: #166534;
+}
+
+.status-badge.cancelled {
+    background: #fee2e2;
+    color: #991b1b;
+}

@@ -27,7 +27,19 @@ function Login() {
         navigate("/change-password");
       } else {
         localStorage.setItem("authToken", response.data.token);
-        navigate("/workstations");
+          localStorage.setItem("accountType", response.data.account.accountType);
+          if (
+              response?.data?.account?.accountType ===
+              "Worker"
+          ) {
+
+              navigate("/my-schedule");
+
+          } else {
+
+              navigate("/workers");
+
+          }
       }
     } catch (error) {
       console.error(error);

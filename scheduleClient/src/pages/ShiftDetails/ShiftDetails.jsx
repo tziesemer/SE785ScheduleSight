@@ -5,14 +5,17 @@ import "../../styles/schedules.css";
 import {
   getShiftById,
   addWorkstationRequirement,
+  assignWorker,
+  updateShift,
+  removeAssignment,
+  publishShift,
 } from "../../services/shiftService";
 import { getWorkstations } from "../../services/workstationService";
 import Layout from "../../components/Layout/Layout";
 import { toast } from "react-toastify";
-import { assignWorker } from "../../services/shiftService";
 
 import { getWorkers } from "../../services/workerService";
-
+import { FaTrashAlt } from "react-icons/fa";
 function ShiftDetails() {
   const { id } = useParams();
 
@@ -45,7 +48,17 @@ function ShiftDetails() {
   const [breakMinutes, setBreakMinutes] = useState(30);
 
   const [notes, setNotes] = useState("");
+  const [showEditModal, setShowEditModal] = useState(false);
 
+  const [editShift, setEditShift] = useState({
+    name: "",
+    startsAt: "",
+    endsAt: "",
+    status: "draft",
+  });
+  const canPublish = shift?.workstationAssignments?.every(
+    (ws) => ws.assignments.length >= ws.requiredWorkers,
+  );
   const [savingAssignment, setSavingAssignment] = useState(false);
   const totalRequired =
     shift?.workstationAssignments?.reduce(
@@ -111,6 +124,42 @@ function ShiftDetails() {
       setSavingAssignment(false);
     }
   }
+  function openEditShiftModal() {
+    setEditShift({
+      name: shift.name,
+
+      startsAt: formatForDateTimeLocal(shift.startsAt),
+
+      endsAt: formatForDateTimeLocal(shift.endsAt),
+
+      status: shift.status,
+    });
+
+    setShowEditModal(true);
+  }
+  async function handleUpdateShift() {
+    try {
+      await updateShift(shift._id, {
+        name: editShift.name,
+
+        startsAt: new Date(editShift.startsAt).toISOString(),
+
+        endsAt: new Date(editShift.endsAt).toISOString(),
+
+        status: editShift.status,
+      });
+
+      toast.success("Shift updated successfully");
+
+      await loadShift();
+
+      setShowEditModal(false);
+    } catch (error) {
+      console.error(error);
+
+      toast.error(error?.response?.data?.message || "Failed to update shift");
+    }
+  }
   async function handleAddWorkstation() {
     try {
       await addWorkstationRequirement(shift._id, {
@@ -161,12 +210,35 @@ function ShiftDetails() {
       console.error(error);
     }
   }
+  async function handleRemoveWorker(requirementId, assignmentId) {
+    try {
+      await removeAssignment(shift._id, requirementId, assignmentId);
+
+      toast.success("Worker removed");
+
+      await loadShift();
+    } catch (error) {
+      toast.error("Failed to remove worker");
+    }
+  }
+  async function handlePublishShift() {
+    try {
+      await publishShift(shift._id);
+
+      toast.success("Shift published successfully");
+
+      await loadShift();
+    } catch (error) {
+      console.error(error);
+
+      toast.error("Failed to publish shift");
+    }
+  }
   return (
     <Layout>
       <div className="shift-details-page">
         <div className="shift-header">
           <h1 className="shift-title">{shift.name}</h1>
-
           <div className="shift-meta">
             {new Date(shift.startsAt).toLocaleDateString()}
 
@@ -209,17 +281,35 @@ function ShiftDetails() {
         <div className="section-header">
           <h2 className="section-title">Workstation Requirements</h2>
 
-          <button
-            className="primary-btn"
-            onClick={() => {
-              setWorkstationStartTime(formatForDateTimeLocal(shift.startsAt));
-
-              setWorkstationEndTime(formatForDateTimeLocal(shift.endsAt));
-              setShowWorkstationModal(true);
+          <div
+            style={{
+              display: "flex",
+              gap: "10px",
             }}
           >
-            + Add Workstation
-          </button>
+            <button className="secondary-btn" onClick={openEditShiftModal}>
+              Edit Shift
+            </button>
+
+            <button
+              className="primary-btn"
+              onClick={() => {
+                setWorkstationStartTime(formatForDateTimeLocal(shift.startsAt));
+
+                setWorkstationEndTime(formatForDateTimeLocal(shift.endsAt));
+                setShowWorkstationModal(true);
+              }}
+            >
+              + Add Workstation
+            </button>
+            <button
+              disabled={!canPublish}
+              className="primary-btn"
+              onClick={handlePublishShift}
+            >
+              Publish Shift
+            </button>
+          </div>
         </div>
 
         <div className="workstation-grid">
@@ -238,7 +328,9 @@ function ShiftDetails() {
               </div>
 
               <div className="worker-section">
-                <div className="worker-section-title">Assigned Workers</div>
+                {ws.assignments.length > 0 && (
+                  <div className="worker-section-title">Assigned Workers</div>
+                )}
 
                 {ws.assignments.length > 0 ? (
                   ws.assignments.map((assignment) => (
@@ -250,6 +342,12 @@ function ShiftDetails() {
                       <div className="worker-role">
                         {assignment.notes || "Assigned"}
                       </div>
+                      <FaTrashAlt
+                        className="remove-worker-icon"
+                        onClick={() =>
+                          handleRemoveWorker(ws._id, assignment._id)
+                        }
+                      />
                     </div>
                   ))
                 ) : (
@@ -322,7 +420,11 @@ function ShiftDetails() {
                 />
               </div>
               <div className="modal-actions">
-                <button onClick={() => setShowWorkstationModal(false)}>
+                <button
+                  className="secondary-btn"
+                  type="button"
+                  onClick={() => setShowWorkstationModal(false)}
+                >
                   Cancel
                 </button>
 
@@ -379,7 +481,11 @@ function ShiftDetails() {
               </div>
 
               <div className="modal-actions">
-                <button onClick={() => setShowAssignModal(false)}>
+                <button
+                  className="secondary-btn"
+                  type="button"
+                  onClick={() => setShowAssignModal(false)}
+                >
                   Cancel
                 </button>
 
@@ -389,6 +495,91 @@ function ShiftDetails() {
                   onClick={handleAssignWorker}
                 >
                   {savingAssignment ? "Assigning..." : "Assign Worker"}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+        {showEditModal && (
+          <div className="modal-overlay">
+            <div className="modal-content">
+              <h2>Edit Shift</h2>
+
+              <div className="form-group">
+                <label>Shift Name</label>
+
+                <input
+                  value={editShift.name}
+                  onChange={(e) =>
+                    setEditShift({
+                      ...editShift,
+                      name: e.target.value,
+                    })
+                  }
+                />
+              </div>
+
+              <div className="form-group">
+                <label>Start Time</label>
+
+                <input
+                  type="datetime-local"
+                  value={editShift.startsAt}
+                  onChange={(e) =>
+                    setEditShift({
+                      ...editShift,
+                      startsAt: e.target.value,
+                    })
+                  }
+                />
+              </div>
+
+              <div className="form-group">
+                <label>End Time</label>
+
+                <input
+                  type="datetime-local"
+                  value={editShift.endsAt}
+                  onChange={(e) =>
+                    setEditShift({
+                      ...editShift,
+                      endsAt: e.target.value,
+                    })
+                  }
+                />
+              </div>
+
+              <div className="form-group">
+                <label>Status</label>
+
+                <select
+                  value={editShift.status}
+                  onChange={(e) =>
+                    setEditShift({
+                      ...editShift,
+                      status: e.target.value,
+                    })
+                  }
+                >
+                  <option value="draft">Draft</option>
+
+                  <option value="published">Published</option>
+
+                  <option value="cancelled">Cancelled</option>
+                </select>
+              </div>
+
+              <div className="modal-actions">
+                <button
+                  type="button"
+                  className="secondary-btn"
+                  onClick={() => setShowEditModal(false)}
+                >
+                  Cancel
+                </button>
+
+                <button className="primary-btn" onClick={handleUpdateShift}>
+                  Save
                 </button>
               </div>
             </div>
