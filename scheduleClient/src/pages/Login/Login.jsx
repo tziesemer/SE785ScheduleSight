@@ -4,6 +4,8 @@ import { useNavigate } from "react-router-dom";
 import api from "../../services/api";
 import useAuthStore from "../../store/authStore";
 import { homePathFor } from "../../utils/roles";
+import { toast } from "react-toastify";
+
 
 function Login() {
     const [email, setEmail] = useState("");
@@ -24,8 +26,14 @@ function Login() {
                 {
                     identifier: email,
                     password,
-                }
-            );
+                        });
+
+      if (response.data.mustChangePassword) {
+        localStorage.setItem("tempToken", response.data.tempToken);
+
+        navigate("/change-password");
+      } else {
+        localStorage.setItem("authToken", response.data.token);
             
             const { token, account } = response.data;
             login(account, token);
@@ -35,7 +43,7 @@ function Login() {
         } catch (error) {
             console.error(error);
 
-            alert("Invalid username or password");
+            toast.error("Invalid username or password");
         } finally {
             setLoading(false);
         }
