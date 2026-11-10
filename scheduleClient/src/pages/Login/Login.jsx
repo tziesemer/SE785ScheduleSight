@@ -40,6 +40,7 @@ function Login() {
 
             // workers land on "My Shifts" and managers/admins on "Workers"
             navigate(homePathFor(account.accountType), { replace: true });
+      }
         } catch (error) {
             console.error(error);
 

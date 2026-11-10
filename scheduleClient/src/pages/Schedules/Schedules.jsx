@@ -327,7 +327,8 @@ function Schedules() {
                         </div>
 
                         <div className="modal-actions">
-                            <button
+                            <button className="secondary-btn"
+                            type="button"
                                 onClick={() => {
                                     resetForm();
                                     setIsModalOpen(

@@ -43,3 +43,22 @@ export const assignWorker = async (
 
   return response.data;
 };
+export const updateShift = async (shiftId, payload) => {
+  const response = await api.put(`/api/shifts/${shiftId}`, payload);
+
+  return response.data;
+};
+export const removeAssignment = async (shiftId, reqId, assignId) => {
+  const response = await api.delete(
+    `/api/shifts/${shiftId}/workstations/${reqId}/assignments/${assignId}`,
+  );
+
+  return response.data;
+};
+export const publishShift = async (shiftId) => {
+  const response = await api.put(`/api/shifts/${shiftId}`, {
+    status: "published",
+  });
+
+  return response.data;
+};
