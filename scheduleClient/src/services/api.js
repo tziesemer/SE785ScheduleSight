@@ -7,14 +7,6 @@ const api = axios.create({
   },
 });
 
-api.interceptors.request.use((config) => {
-  const token = localStorage.getItem("authToken");
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
-  return config;
-});
-<<<<<<< HEAD
 api.interceptors.request.use(
   (config) => {
     const token = localStorage.getItem("authToken");
@@ -27,7 +19,5 @@ api.interceptors.request.use(
   },
   (error) => Promise.reject(error),
 );
-=======
->>>>>>> c5d8034 (Add role-based routing and worker time-off request flow (mocked API))
 
 export default api;
