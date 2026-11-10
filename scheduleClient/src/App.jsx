@@ -18,8 +18,6 @@ import ShiftDetails from "./pages/ShiftDetails/ShiftDetails";
 import Schedules from "./pages/Schedules/Schedules";
 import ChangePassword from "./pages/ChangePassword/ChangePassword";
 import MySchedule from "./pages/MySchedule/MySchedule";
-import AuthGuard from "./routes/AuthGuard";
-import RoleGuard from "./routes/RoleGuard";
 
 // create later
 // import MySchedule from "./pages/MySchedule/MySchedule";
