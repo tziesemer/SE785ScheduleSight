@@ -56,9 +56,11 @@ function ShiftDetails() {
     endsAt: "",
     status: "draft",
   });
-  const canPublish = shift?.workstationAssignments?.every(
-    (ws) => ws.assignments.length >= ws.requiredWorkers,
-  );
+    const canPublish =
+      shift?.workstationAssignments?.length > 0 &&
+      shift.workstationAssignments.every(
+        (ws) => ws.assignments.length >= ws.requiredWorkers,
+      );
   const [savingAssignment, setSavingAssignment] = useState(false);
   const totalRequired =
     shift?.workstationAssignments?.reduce(
@@ -231,7 +233,7 @@ function ShiftDetails() {
     } catch (error) {
       console.error(error);
 
-      toast.error("Failed to publish shift");
+      toast.error(error?.response?.data?.message || "Failed to publish shift");
     }
   }
   return (
@@ -302,13 +304,19 @@ function ShiftDetails() {
             >
               + Add Workstation
             </button>
-            <button
-              disabled={!canPublish}
-              className="primary-btn"
-              onClick={handlePublishShift}
-            >
-              Publish Shift
-            </button>
+            {shift.status === "draft" && (
+              <button
+                className="primary-btn"
+                onClick={handlePublishShift}
+                title={
+                  !canPublish
+                    ? "All workstation requirements must be fully staffed before publishing."
+                    : ""
+                }
+              >
+                Publish Shift
+              </button>
+            )}
           </div>
         </div>
 
