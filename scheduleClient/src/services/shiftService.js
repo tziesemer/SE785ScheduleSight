@@ -56,9 +56,7 @@ export const removeAssignment = async (shiftId, reqId, assignId) => {
   return response.data;
 };
 export const publishShift = async (shiftId) => {
-  const response = await api.put(`/api/shifts/${shiftId}`, {
-    status: "published",
-  });
+  const response = await api.post(`/api/shifts/${shiftId}/publish`);
 
   return response.data;
 };

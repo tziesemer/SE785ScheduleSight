@@ -131,6 +131,7 @@
 .summary-value {
   font-size: 24px;
   font-weight: 700;
+  text-transform: capitalize;
 }
 
 .section-header {

@@ -35,6 +35,7 @@ function MyShifts() {
     const profileId = account?.profile?._id ?? account?.profile;
     const firstName = account?.profile?.name?.split(" ")[0];
 
+    const [schedule, setSchedule] = useState(null);
     const [shifts, setShifts] = useState([]);
     const [requests, setRequests] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -46,17 +47,21 @@ function MyShifts() {
 
     const [reloadKey, setReloadKey] = useState(0);
     const reload = () => setReloadKey((k) => k + 1);
-
+    const start = new Date();
+    start.setDate(start.getDate() - 7);
+    const end = new Date();
+    end.setDate(end.getDate() + 30);
     useEffect(() => {
         async function load() {
             setLoading(true);
             setError(null);
             try {
                 const [shiftData, requestData] = await Promise.all([
-                    getMyUpcomingShifts(profileId),
+                    getMyUpcomingShifts(profileId, start.toISOString(), end.toISOString()),
                     getMyRequests(),
                 ]);
-                setShifts(shiftData);
+                setSchedule(shiftData);
+                setShifts(shiftData.shifts || []);
                 setRequests(requestData);
             } catch (err) {
                 setError(err.response?.data?.message ?? "Couldn't load your shifts.");
@@ -79,77 +84,158 @@ function MyShifts() {
     }
 
     return (
-        <Layout>
-            <Box sx={{ px: 5, py: 3, textAlign: "left" }}>
-                <Typography variant="h3" component="h1" sx={{ fontWeight: 700, fontSize: 42, color: "text.primary", mb: 1 }}>
-                    My Shifts
+      <Layout>
+        <Box sx={{ px: 5, py: 3, textAlign: "left" }}>
+          <Typography
+            variant="h3"
+            component="h1"
+            sx={{ fontWeight: 700, fontSize: 42, color: "text.primary", mb: 1 }}
+          >
+            My Shifts
+          </Typography>
+          <Typography color="textSecondary" sx={{ mb: 3 }}>
+            {firstName ? `Hi ${firstName}, here` : "Here"} are your upcoming
+            shifts.
+          </Typography>
+          {schedule && (
+            <Box
+              sx={{
+                display: "flex",
+                gap: 2,
+                mb: 3,
+              }}
+            >
+              <Paper
+                sx={{
+                  p: 2,
+                  minWidth: 200,
+                }}
+              >
+                <Typography variant="body2">Scheduled Hours</Typography>
+
+                <Typography variant="h4" fontWeight={700}>
+                  {schedule.totalScheduledHours}
                 </Typography>
-                <Typography color="textSecondary" sx={{ mb: 3 }}>
-                    {firstName ? `Hi ${firstName}, here` : "Here"} are your upcoming shifts.
+              </Paper>
+
+              <Paper
+                sx={{
+                  p: 2,
+                  minWidth: 200,
+                }}
+              >
+                <Typography variant="body2">Upcoming Assignments</Typography>
+
+                <Typography variant="h4" fontWeight={700}>
+                  {schedule.assignments?.length || 0}
                 </Typography>
-
-                {loading && <CircularProgress />}
-                {error && <Alert severity="error" sx={{ mb: 2}}>{error}</Alert>}
-
-                {!loading && !error && (
-                    <TableContainer component={Paper} sx={{ p: 2.5 }}>
-                        <Table>
-                            <TableHead>
-                                <TableRow>
-                                    <TableCell>Shift</TableCell>
-                                    <TableCell>When</TableCell>
-                                    <TableCell>Station</TableCell>
-                                    <TableCell align="right">Actions</TableCell>
-                                </TableRow>
-                            </TableHead>
-                            <TableBody>
-                                {shifts.length === 0 && (
-                                    <TableRow>
-                                        <TableCell colSpan={4}>You have no upcoming shifts.</TableCell>
-                                    </TableRow>
-                                )}
-
-                                {shifts.map((shift) => {
-                                    const request = requestFor(shift._id);
-                                    const chip = request && STATUS_CHIP[request.status];
-                                    const canRequest = !request || request.status === "rejected";
-
-                                    return (
-                                        <TableRow key={shift._id}>
-                                            <TableCell>{shift.name}</TableCell>
-                                            <TableCell>{formatShiftWhen(shift)}</TableCell>
-                                            <TableCell>{shift.workstationName ?? "-"}</TableCell>
-                                            <TableCell align="right">
-                                                {chip && <Chip label={chip.label} color={chip.color} size="small" sx={{ mr: canRequest ? 1 : 0 }} />}
-                                                {canRequest && (
-                                                    <AppButton onClick={() => setTimeOffShift(shift)}>
-                                                        Request Time Off
-                                                    </AppButton>
-                                                )}
-                                            </TableCell>
-                                        </TableRow>
-                                    );
-                                })}
-                            </TableBody>
-                        </Table>
-                    </TableContainer>
-                )}
+              </Paper>
             </Box>
+          )}
+          {loading && <CircularProgress />}
+          {error && (
+            <Alert severity="error" sx={{ mb: 2 }}>
+              {error}
+            </Alert>
+          )}
 
-            <TimeOffDialog
-                key={timeOffShift?._id ?? "closed"}
-                shift={timeOffShift}
-                onClose={() => setTimeOffShift(null)}
-                onSaved={handleSaved}
-            />
+          {!loading && !error && (
+            <TableContainer component={Paper} sx={{ p: 2.5 }}>
+              <Table>
+                <TableHead>
+                  <TableRow>
+                    <TableCell>Workstation</TableCell>
+                    <TableCell>Shift</TableCell>
+                    <TableCell>Date / Time</TableCell>
+                    <TableCell>Hours</TableCell>
+                    <TableCell align="right">Actions</TableCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {(!schedule?.assignments ||
+                    schedule.assignments.length === 0) && (
+                    <TableRow>
+                      <TableCell colSpan={5}>
+                        You have no upcoming shifts.
+                      </TableCell>
+                    </TableRow>
+                  )}
 
-            <Snackbar
-                open={toast !== null}
-                autoHideDuration={4000}
-                onClose={() => setToast(null)}
-                message={toast}
-            />
-        </Layout>
+                  {schedule?.assignments?.map((assignment) => {
+                    const request = requestFor(assignment.shiftId);
+                    const chip = request && STATUS_CHIP[request.status];
+                    const canRequest =
+                      !request || request.status === "rejected";
+
+                    return (
+                      <TableRow key={assignment.assignmentId}>
+                        <TableCell>{assignment.workstationName}</TableCell>
+
+                        <TableCell>{assignment.shiftName}</TableCell>
+
+                        <TableCell>
+                          {new Date(assignment.startsAt).toLocaleDateString()}{" "}
+                          {new Date(assignment.startsAt).toLocaleTimeString(
+                            [],
+                            {
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            },
+                          )}
+                          {" - "}
+                          {new Date(assignment.endsAt).toLocaleTimeString([], {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                        </TableCell>
+
+                        <TableCell>
+                          {(assignment.scheduledMinutes / 60).toFixed(1)}
+                        </TableCell>
+
+                        <TableCell align="right">
+                          {chip && (
+                            <Chip
+                              label={chip.label}
+                              color={chip.color}
+                              size="small"
+                              sx={{
+                                mr: canRequest ? 1 : 0,
+                              }}
+                            />
+                          )}
+
+                          {canRequest && (
+                            <AppButton
+                              onClick={() => setTimeOffShift(assignment)}
+                            >
+                              Request Time Off
+                            </AppButton>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </TableContainer>
+          )}
+        </Box>
+
+        <TimeOffDialog
+          key={timeOffShift?._id ?? "closed"}
+          shift={timeOffShift}
+          onClose={() => setTimeOffShift(null)}
+          onSaved={handleSaved}
+        />
+
+        <Snackbar
+          open={toast !== null}
+          autoHideDuration={4000}
+          onClose={() => setToast(null)}
+          message={toast}
+        />
+      </Layout>
     );
 }
 

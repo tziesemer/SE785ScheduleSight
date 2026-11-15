@@ -28,15 +28,15 @@ function fakeHttpError(status, message) {
 }
 
 // SHIFTS
-export async function getMyUpcomingShifts(workerProfileId) {
-    if (USE_MOCK) {
-        await wait();
-        return mockShifts;
-    }
-
-    const response = await api.get(`/api/shifts/worker/${workerProfileId}`);
-    return response.data.assignments;
-}
+export const getMyUpcomingShifts = async (workerId, start, end) => {
+  const response = await api.get(`/api/shifts/worker/${workerId}`, {
+    params: {
+      start,
+      end,
+    },
+  });
+  return response.data;
+};
 
 // REQUESTS
 
