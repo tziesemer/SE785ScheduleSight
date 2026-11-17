@@ -1,24 +1,26 @@
 import { useEffect, useState } from "react";
 import Layout from "../../components/Layout/Layout";
 import "../../styles/workstations.css";
-import { FiEdit2 } from "react-icons/fi";
+import { FiEdit2, FiMenu } from "react-icons/fi";
 import {
   getWorkstations,
   createWorkstation,
   updateWorkstation,
   deleteWorkstation,
+  reorderWorkstations,
 } from "../../services/workstationService";
 
 function Workstations() {
   const [workstations, setWorkstations] = useState([]);
 
+  const [draggedId, setDraggedId] = useState(null);
+  const [dragOverId, setDragOverId] = useState(null);
+
   const [editingId, setEditingId] = useState(null);
 
   const [search, setSearch] = useState("");
-  const [priorityError,setPriorityError] = useState("");
   const [formData, setFormData] = useState({
     name: "",
-    priorityOrder: "",
     categoryTags: "",
   });
     const [isModalOpen, setIsModalOpen] =
@@ -29,51 +31,31 @@ function Workstations() {
 
   const loadWorkstations = async () => {
     try {
-      const data = await getWorkstations();
+        const data = await getWorkstations();
 
-      setWorkstations(data);
+        const sorted = [...data].sort((a, b) => a.priorityOrder -b.priorityOrder);
+
+        setWorkstations(sorted);
     } catch (error) {
       console.error(error);
     }
   };
-    const isPriorityUnique = (
-        priority,
-        currentId = null
-    ) => {
-        return !workstations.some(
-            (workstation) =>
-                workstation.priorityOrder ===
-                Number(priority) &&
-                workstation._id !== currentId
-        );
-    };
+
     const resetForm = () => {
 
         setEditingId(null);
 
         setFormData({
             name: "",
-            priorityOrder: "",
             categoryTags: "",
         });
-        setPriorityError("");
     };
     const handleSubmit =
         async () => {
-            const priority = Number(formData.priorityOrder);
-            if (
-                !isPriorityUnique(
-                    priority,
-                    editingId
-                )
-            ) {
+            const existing = workstations.find((ws) => ws._id === editingId);
 
-                setPriorityError(
-                    `Priority ${priority} already exists`
-                );
+            const priority = editingId ? existing?.priorityOrder : workstations.length + 1;
 
-                return;
-            }
             const payload = {
                 name: formData.name,
 
@@ -130,14 +112,10 @@ function Workstations() {
             name:
                 workstation.name || "",
 
-            priorityOrder:
-                workstation.priorityOrder || "",
-
             categoryTags:
                 workstation.categoryTags?.join(", ")
                 || "",
         });
-        setPriorityError("");
         setIsModalOpen(true);
     };
 
@@ -158,6 +136,70 @@ function Workstations() {
   const filteredWorkstations = workstations.filter((item) =>
     item.name?.toLowerCase().includes(search.toLowerCase()),
   );
+
+  // Only allow dragging when no search is active.
+  const canDrag = search.trim() === "";
+
+  const handleDragStart = (e, id) => {
+    setDraggedId(id);
+    // Firefox won't start a drag unless some data is set:
+    e.dataTransfer.setData("text/plain", id);
+    e.dataTransfer.effectAllowed = "move";
+  };
+
+  const handleDragOver = (e, id) => {
+    e.preventDefault();
+    if (id !== dragOverId) setDragOverId(id);
+  };
+
+  const handleDragEnd = () => {
+    setDraggedId(null);
+    setDragOverId(null);
+  };
+
+  // Pure helper: returns a NEW array with the item at `fromIndex` moved to `toIndex`.
+  // Keeping this separate from React makes it easy to test in your head (or in the console).
+  //   moveItem(["A","B","C","D"], 0, 2)  ->  ["B","C","A","D"]
+  const moveItem = (list, fromIndex, toIndex) => {
+    const copy = [...list];
+    const [moved] = copy.splice(fromIndex, 1);
+    copy.splice(toIndex, 0, moved);
+    return copy;
+  };
+
+  const handleDrop = async (e, targetId) => {
+    e.preventDefault();
+
+    if (!draggedId || draggedId === targetId) {
+      handleDragEnd();
+      return;
+    }
+
+    const fromIndex = workstations.findIndex((ws) => ws._id === draggedId);
+    const toIndex = workstations.findIndex((ws) => ws._id === targetId);
+
+    const reordered = moveItem(workstations, fromIndex, toIndex);
+
+    const renumbered = reordered.map((ws, index) => ({
+        ...ws,
+        priorityOrder: index + 1,
+    }));
+
+    // Keep a copy of the old order in case the server call fails.
+    const previous = workstations;
+
+    // "Optimistic update": show the new order right away, then save it.
+    setWorkstations(renumbered);
+    handleDragEnd();
+
+    try {
+      await reorderWorkstations(renumbered.map((ws) => ws._id));
+    } catch (error) {
+      console.error(error);
+      setWorkstations(previous);
+    }
+  };
+
 
     return (
         <div className="workstations-page">
@@ -192,6 +234,7 @@ function Workstations() {
 
                     <thead>
                         <tr>
+                            <th style={{ width: 40 }}></th>
                             <th>Name</th>
                             <th>Priority</th>
                             <th>Categories</th>
@@ -203,7 +246,18 @@ function Workstations() {
 
                         {filteredWorkstations.map(
                             (item) => (
-                                <tr key={item._id}>
+                                <tr
+                                    key={item._id}
+                                    draggable={canDrag}
+                                    onDragStart={(e) => handleDragStart(e, item._id)}
+                                    onDragOver={(e) => handleDragOver(e, item._id)}
+                                    onDrop={(e) => handleDrop(e, item._id)}
+                                    onDragEnd={handleDragEnd}
+                                    className={`${draggedId === item._id ? "dragging" : ""} ${dragOverId === item._id && draggedId !== item._id ? "drag-over" : ""}`.trim()}
+                                >
+                                    <td className="drag-handle">
+                                        {canDrag && <FiMenu />}
+                                    </td>
 
                                     <td>{item.name}</td>
 
@@ -282,38 +336,6 @@ function Workstations() {
                                     }
                                 />
 
-                            </div>
-
-                            <div className="modal-group">
-
-                                <label>
-                                    Priority Order
-                                </label>
-
-                                <input
-                                    type="number"
-                                    value={formData.priorityOrder}
-                                    onChange={(e) =>
-                                        setFormData({
-                                            ...formData,
-                                            priorityOrder:
-                                                e.target.value,
-                                        })
-                                    }
-                                />
-                                    {
-                                        priorityError && (
-                                            <p
-                                                style={{
-                                                    color: "#dc2626",
-                                                    fontSize: "12px",
-                                                    marginTop: "6px"
-                                                }}
-                                            >
-                                                {priorityError}
-                                            </p>
-                                        )
-                                    }
                             </div>
 
                             <div className="modal-group">

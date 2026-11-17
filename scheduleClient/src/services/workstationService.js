@@ -17,6 +17,12 @@ export const updateWorkstation = async (id, data) => {
   return response.data;
 };
 
+export const reorderWorkstations = async (orderedIds) => {
+  const response = await api.put("/api/workstations/reorder", { orderedIds});
+  
+  return response.data;
+}
+
 export const deleteWorkstation = async (id) => {
   const response = await api.delete(`/api/workstations/${id}`);
 
