@@ -151,7 +151,21 @@
 
     cursor: pointer;
 }
+
 .workstations-page{
     display: flex;
     min-height: 100vh;
+}
+
+.drag-handle {
+    color: #9ca3af;
+    cursor: grab;
+}
+
+.workstation-table tr.dragging {
+    opacity: 0.4;
+}
+
+.workstation-table tr.drag-over td {
+    border-top: 2px solid #e57d47;
 }
