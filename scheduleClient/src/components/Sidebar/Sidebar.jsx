@@ -5,10 +5,18 @@ import "./Sidebar.css";
 
 // One menu per role
 const MANAGER_MENU = [
-    { title: "Today's Schedule", path: "/today" },
-    { title: "Workers", path: "/workers" },
-    { title: "Schedules", path: "/schedules" },
-    { title: "Workstations", path: "/workstations" },
+  { title: "Today's Schedule", path: "/today" },
+  { title: "Workers", path: "/workers" },
+  { title: "Schedules", path: "/schedules" },
+  { title: "Workstations", path: "/workstations" },
+  {
+    title: "Daily Schedule",
+    path: "/daily-schedule",
+  },
+  {
+    title: "Weekly Board",
+    path: "/weekly-board",
+  },
 ];
 
 const WORKER_MENU = [

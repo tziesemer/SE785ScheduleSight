@@ -1,0 +1,118 @@
+.weekly-page {
+    padding: 24px;
+}
+
+.weekly-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+
+    margin-bottom: 24px;
+}
+
+.week-controls {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.week-title {
+    font-weight: 700;
+}
+
+.week-grid {
+    display: grid;
+
+    grid-template-columns:
+        repeat(7, 1fr);
+
+    gap: 16px;
+}
+
+.day-column {
+    background: white;
+
+    border: 1px solid #e5e7eb;
+
+    border-radius: 16px;
+
+    min-height: 500px;
+
+    padding: 16px;
+}
+
+.day-header {
+    font-weight: 700;
+
+    margin-bottom: 16px;
+
+    border-bottom: 1px solid #e5e7eb;
+
+    padding-bottom: 12px;
+}
+
+.shift-card {
+    background: #f8fafc;
+
+    border: 1px solid #e2e8f0;
+
+    border-radius: 12px;
+
+    padding: 12px;
+
+    margin-bottom: 12px;
+}
+
+.shift-name {
+    font-weight: 700;
+
+    margin-bottom: 6px;
+}
+
+.shift-time {
+    font-size: 12px;
+
+    color: #64748b;
+
+    margin-bottom: 8px;
+}
+
+.staffing {
+    font-size: 12px;
+
+    font-weight: 700;
+}
+
+.staffing.full {
+    color: #16a34a;
+}
+
+.staffing.partial {
+    color: #dc2626;
+}
+.shift-card {
+    background: #f8fafc;
+
+    border: 1px solid #e2e8f0;
+
+    border-radius: 12px;
+
+    padding: 12px;
+
+    margin-bottom: 12px;
+
+    transition: all 0.2s ease;
+}
+
+.shift-card.clickable {
+    cursor: pointer;
+}
+
+.shift-card.clickable:hover {
+    transform: translateY(-2px);
+
+    border-color: #3b82f6;
+
+    box-shadow:
+        0 8px 20px rgba(0, 0, 0, 0.08);
+}

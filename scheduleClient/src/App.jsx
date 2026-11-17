@@ -12,66 +12,93 @@ import WorkerProfile from "./pages/Workers/WorkerProfile";
 import Workstations from "./pages/Workstations/Workstations";
 import RoleGuard from "./routes/RoleGuard";
 import { MANAGER_ROLES, WORKER_ROLES } from "./utils/roles";
-
+import DailySchedule from "./pages/DailySchedule/DailySchedule";
 import AuthGuard from "./routes/AuthGuard";
 import ShiftDetails from "./pages/ShiftDetails/ShiftDetails";
 import Schedules from "./pages/Schedules/Schedules";
 import ChangePassword from "./pages/ChangePassword/ChangePassword";
 import MySchedule from "./pages/MySchedule/MySchedule";
-
+import WeeklyShiftBoard from "./pages/WeeklyShiftBoard/WeeklyShiftBoard";
 // create later
 // import MySchedule from "./pages/MySchedule/MySchedule";
 
 function App() {
   return (
     <BrowserRouter>
-
       <Routes>
-
         {/* Public */}
 
-        <Route
-          path="/"
-          element={<Login />}
-        />
+        <Route path="/" element={<Login />} />
 
         {/* --- manager/admin pages --- */}
+        <Route path="/change-password" element={<ChangePassword />} />
         <Route
-          path="/change-password"
+          path="/today"
           element={
-            <ChangePassword />
+            <RoleGuard allow={MANAGER_ROLES}>
+              <Today />
+            </RoleGuard>
           }
         />
         <Route
-          path="/today"
-          element={<RoleGuard allow={MANAGER_ROLES}><Today /></RoleGuard>}
-        />
-        <Route
           path="/workers"
-          element={<RoleGuard allow={MANAGER_ROLES}><Workers /></RoleGuard>}
+          element={
+            <RoleGuard allow={MANAGER_ROLES}>
+              <Workers />
+            </RoleGuard>
+          }
         />
         <Route
           path="/workers/:id"
-          element={<RoleGuard allow={MANAGER_ROLES}><WorkerProfile /></RoleGuard>}
+          element={
+            <RoleGuard allow={MANAGER_ROLES}>
+              <WorkerProfile />
+            </RoleGuard>
+          }
         />
         <Route
           path="/workstations"
-          element={<RoleGuard allow={MANAGER_ROLES}><Workstations /></RoleGuard>}
+          element={
+            <RoleGuard allow={MANAGER_ROLES}>
+              <Workstations />
+            </RoleGuard>
+          }
         />
-
+        <Route
+          path="/daily-schedule"
+          element={
+            <AuthGuard>
+              <RoleGuard allow={MANAGER_ROLES}>
+                <DailySchedule />
+              </RoleGuard>
+            </AuthGuard>
+          }
+        />
+        <Route
+          path="/weekly-board"
+          element={
+            <AuthGuard>
+              <RoleGuard allow={MANAGER_ROLES}>
+                <WeeklyShiftBoard />
+              </RoleGuard>
+            </AuthGuard>
+          }
+        />
         {/* --- worker pages --- */}
         <Route
           path="/my-shifts"
-          element={<RoleGuard allow={WORKER_ROLES}><MyShifts /></RoleGuard>}
+          element={
+            <RoleGuard allow={WORKER_ROLES}>
+              <MyShifts />
+            </RoleGuard>
+          }
         />
 
         <Route
           path="/schedules"
           element={
             <AuthGuard>
-             
-                <Schedules />
-            
+              <Schedules />
             </AuthGuard>
           }
         />
@@ -80,30 +107,22 @@ function App() {
           path="/shift/:id"
           element={
             <AuthGuard>
-            
-                <ShiftDetails />
-         
+              <ShiftDetails />
             </AuthGuard>
           }
         />
 
         {/* Worker pages later */}
 
-        
         <Route
           path="/my-schedule"
           element={
             <AuthGuard>
-          
-                <MySchedule />
-           
+              <MySchedule />
             </AuthGuard>
           }
         />
-       
-
       </Routes>
-
     </BrowserRouter>
   );
 }

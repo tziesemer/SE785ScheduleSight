@@ -1,0 +1,115 @@
+.daily-page {
+    padding: 24px;
+}
+
+.shift-section {
+    margin-bottom: 32px;
+}
+
+.workstation-grid {
+    display: grid;
+
+    grid-template-columns:
+        repeat(auto-fill,
+            minmax(320px, 1fr));
+
+    gap: 20px;
+}
+
+.workstation-card {
+    background: white;
+
+    border: 1px solid #e5e7eb;
+
+    border-radius: 16px;
+
+    padding: 20px;
+}
+
+.workstation-name {
+    font-size: 20px;
+
+    font-weight: 700;
+
+    margin-bottom: 10px;
+}
+
+.workstation-meta {
+    color: #64748b;
+
+    margin-bottom: 16px;
+}
+
+.worker-row {
+    display: flex;
+
+    justify-content: space-between;
+
+    align-items: center;
+
+    padding: 8px 0;
+
+    border-bottom: 1px solid #eef2f7;
+}
+
+.worker-time {
+    font-size: 12px;
+
+    color: #64748b;
+}
+
+.empty-state {
+    color: #dc2626;
+}
+.daily-header {
+    justify-content: space-between;
+    align-items: center;
+
+    margin-bottom: 24px;
+}
+
+.shift-block {
+    background: white;
+
+    border-radius: 16px;
+
+    padding: 24px;
+
+    margin-bottom: 24px;
+
+    border: 1px solid #e5e7eb;
+}
+
+.workstation-section {
+    border-top: 1px solid #e5e7eb;
+
+    padding: 16px 0;
+}
+
+.workstation-title {
+    display: flex;
+
+    justify-content: space-between;
+
+    font-weight: 700;
+
+    margin-bottom: 12px;
+}
+
+.assignment-row {
+    display: flex;
+
+    justify-content: space-between;
+
+    padding: 10px 0;
+}
+
+.understaffed {
+    color: #dc2626;
+
+    font-size: 14px;
+
+    font-weight: 600;
+
+    margin-top: 8px;
+}
