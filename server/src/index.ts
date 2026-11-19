@@ -23,6 +23,7 @@ import shiftRoutes from './routes/shiftRoutes';
 import scheduleRequestRoutes from './routes/scheduleRequestRoutes';
 import managerRoutes from './routes/managerRoutes';
 import notificationRoutes from './routes/notificationRoutes';
+import auditLogRoutes from './routes/auditLogRoutes';
 import errorHandler from './middlewares/error-handler'
 import logger from './utils/logger'
 import { AuditLog } from './models/AuditLog'
@@ -47,6 +48,7 @@ const bootstrap = async () => {
   app.use('/api/schedule-requests', scheduleRequestRoutes);
   app.use('/api/managers', managerRoutes);
   app.use('/api/notifications', notificationRoutes);
+  app.use('/api/audit-logs', auditLogRoutes);
   // add rest of routes here...
 
   app.use(errorHandler)

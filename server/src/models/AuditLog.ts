@@ -31,5 +31,6 @@ const auditLogSchema = new Schema<IAuditLog>(
 )
 
 auditLogSchema.index({ resourceType: 1, resourceId: 1, occurredAt: -1 })
+auditLogSchema.index({ occurredAt: -1, actorAccountId: 1, action: 1, resourceType: 1 })
 
 export const AuditLog = mongoose.model<IAuditLog>('AuditLog', auditLogSchema)
