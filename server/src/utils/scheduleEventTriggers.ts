@@ -1,14 +1,15 @@
 // utils/scheduleEventTriggers.ts
+import mongoose from 'mongoose';
 import { IScheduleRequest } from '../models/ScheduleRequest';
 import { NotificationService } from './notificationService';
-import { Manager } from '../models/Profiles';
+import { Manager, Worker } from '../models/Profiles';
 
 export const triggerTimeOffCreated = async (request: IScheduleRequest): Promise<void> => {
-  const managers = await Manager.find({}, 'userID').lean();
+  const managers = await Manager.find({}, '_id').lean();
 
   for (const mgr of managers) {
     await NotificationService.dispatch({
-      recipientID: mgr.userID,
+      recipientID: mgr._id.toString(),
       recipientModel: 'Manager',
       actorID: request.requesterWorkerId.toString(),
       actorModel: 'Worker',
@@ -37,10 +38,10 @@ export const triggerSwapInitiated = async (request: IScheduleRequest): Promise<v
 
 export const triggerPeerSwapResponse = async (request: IScheduleRequest, accepted: boolean): Promise<void> => {
   if (accepted) {
-    const managers = await Manager.find({}, 'userID').lean();
+    const managers = await Manager.find({}, '_id').lean();
     for (const mgr of managers) {
       await NotificationService.dispatch({
-        recipientID: mgr.userID,
+        recipientID: mgr._id.toString(),
         recipientModel: 'Manager',
         actorID: request.targetWorkerId?.toString(),
         actorModel: 'Worker',
@@ -67,11 +68,22 @@ export const triggerPeerSwapResponse = async (request: IScheduleRequest, accepte
 // D. Schedule Published / Shift Changed
 export const triggerShiftUpdated = async (
   shiftId: string, 
-  affectedWorkers: { userID: string }[]
+  affectedWorkers: { _id?: mongoose.Types.ObjectId; userID?: string }[]
 ): Promise<void> => {
-  const recipients = affectedWorkers.map(w => ({
-    recipientID: w.userID,
-    recipientModel: 'Worker' as const
+  const recipientIDs = affectedWorkers.map((worker) =>
+    worker._id?.toString() || worker.userID
+  ).filter((recipientID): recipientID is string => Boolean(recipientID));
+
+  const resolvedWorkers = await Worker.find({
+    $or: [
+      { _id: { $in: recipientIDs.filter((id) => mongoose.Types.ObjectId.isValid(id)).map((id) => new mongoose.Types.ObjectId(id)) } },
+      { userID: { $in: recipientIDs } },
+    ],
+  }, '_id').lean();
+
+  const recipients = resolvedWorkers.map((worker) => ({
+    recipientID: worker._id.toString(),
+    recipientModel: 'Worker' as const,
   }));
 
   await NotificationService.dispatchBulk(recipients, {

@@ -26,7 +26,7 @@ export const createWorkstation = async (req: Request, res: Response) => {
         });
         res.status(201).json(newWorkstation);
     } catch (error) {
-        res.status(500).json({ error: 'Failed to create workstation' });
+        res.status(500).json({ message: 'Failed to create workstation' });
     }
 };
 
@@ -35,7 +35,7 @@ export const getWorkstations = async (req: Request, res: Response) => {
         const workstations = await Workstation.find();
         res.status(200).json(workstations);
     } catch (error) {
-        res.status(500).json({ error: 'Failed to fetch workstations' });
+        res.status(500).json({ message: 'Failed to fetch workstations' });
     }
 };
 
@@ -44,12 +44,12 @@ export const getWorkstationById = async (req: Request, res: Response): Promise<v
         const { id } = req.params;
         const workstation = await Workstation.findById(id);
         if (!workstation) {
-            res.status(404).json({ error: 'Workstation not found' });
+            res.status(404).json({ message: 'Workstation not found' });
             return;
         }
         res.status(200).json(workstation);
     } catch (error) {
-        res.status(500).json({ error: 'Failed to fetch workstation' });
+        res.status(500).json({ message: 'Failed to fetch workstation' });
     }
     
 };
@@ -65,7 +65,7 @@ export const updateWorkstation = async (req: Request, res: Response): Promise<vo
             { new: true }
         );
         if (!workstation) {
-            res.status(404).json({ error: 'Workstation not found' });
+            res.status(404).json({ message: 'Workstation not found' });
             return;
         }
         await recordAudit(req, {
@@ -77,7 +77,7 @@ export const updateWorkstation = async (req: Request, res: Response): Promise<vo
         });
         res.status(200).json(workstation);
     } catch (error) {
-        res.status(500).json({ error: 'Failed to update workstation' });
+        res.status(500).json({ message: 'Failed to update workstation' });
     }
 };
 
@@ -86,7 +86,7 @@ export const deleteWorkstation = async (req: Request, res: Response): Promise<vo
         const { id } = req.params;
         const workstation = await Workstation.findByIdAndDelete(id);
         if (!workstation) {
-            res.status(404).json({ error: 'Workstation not found' });
+            res.status(404).json({ message: 'Workstation not found' });
             return;
         }
         await recordAudit(req, {
@@ -97,6 +97,6 @@ export const deleteWorkstation = async (req: Request, res: Response): Promise<vo
         });
         res.status(200).json({ message: 'Workstation deleted successfully' });
     } catch (error) {
-        res.status(500).json({ error: 'Failed to delete workstation' });
+        res.status(500).json({ message: 'Failed to delete workstation' });
     }
 };

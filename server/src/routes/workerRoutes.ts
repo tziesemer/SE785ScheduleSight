@@ -13,6 +13,7 @@ import {
   getWorkers,
   getWorkerById,
   updateWorker,
+  updateWorkerProficiencies,
   deleteWorker
 } from '../controllers/workerController';
 import { protect } from '../middlewares/authMiddleware';
@@ -23,6 +24,7 @@ router.post('/', protect, createWorker);
 router.get('/', getWorkers);
 router.get('/:id', getWorkerById);
 router.put('/:id', protect, updateWorker);
+router.put('/:id/proficiencies', protect, updateWorkerProficiencies);
 router.delete('/:id', protect, deleteWorker);
 
 export default router;

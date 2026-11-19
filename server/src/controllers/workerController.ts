@@ -37,9 +37,22 @@ const resolveProficiencyIds = async (
   for (const item of items) {
     if (!item) continue;
 
+    const normalizedItem =
+      typeof item === 'object' && mongoose.Types.ObjectId.isValid(item._id)
+        ? String(item._id)
+        : item;
+
     // Case A: Valid MongoDB ObjectId passed directly
-    if (mongoose.Types.ObjectId.isValid(item) && String(item).length === 24) {
-      resolvedIds.push(new mongoose.Types.ObjectId(String(item)));
+    if (mongoose.Types.ObjectId.isValid(normalizedItem) && String(normalizedItem).length === 24) {
+      const proficiency = await Proficiency.findById(
+        String(normalizedItem),
+        null,
+        session ? { session } : {}
+      );
+      if (!proficiency) {
+        throw new Error(`Proficiency not found: ${String(normalizedItem)}`);
+      }
+      resolvedIds.push(proficiency._id as mongoose.Types.ObjectId);
       continue;
     }
 
@@ -377,7 +390,7 @@ export const updateWorker = async (req: Request, res: Response): Promise<void> =
       'weeklyMaxHours',
       'currentScheduledHours',
       'workedHours',
-      'Accommodations'
+      'accommodations'
     ];
 
     // Filter out disallowed fields (like changing MongoDB _id)
@@ -386,6 +399,16 @@ export const updateWorker = async (req: Request, res: Response): Promise<void> =
       if (req.body[key] !== undefined) {
         updates[key] = req.body[key];
       }
+    }
+
+    if (req.body.accommodations !== undefined) {
+      updates.accommodations = Array.isArray(req.body.accommodations)
+        ? req.body.accommodations.map(String).map((value: string) => value.trim()).filter(Boolean)
+        : [];
+    } else if (req.body.Accommodations !== undefined) {
+      updates.accommodations = Array.isArray(req.body.Accommodations)
+        ? req.body.Accommodations.map(String).map((value: string) => value.trim()).filter(Boolean)
+        : [];
     }
 
     // Handle proficiency updates (creates missing ones if requested)
@@ -427,7 +450,85 @@ export const updateWorker = async (req: Request, res: Response): Promise<void> =
 };
 
 // ---------------------------------------------------------------------------
-// 5. DEACTIVATE OR DELETE WORKER
+// 5. UPDATE WORKER PROFICIENCIES
+// ---------------------------------------------------------------------------
+export const updateWorkerProficiencies = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { id } = req.params;
+    const { proficiencies, operation = 'replace' } = req.body;
+
+    if (!Array.isArray(proficiencies)) {
+      res.status(400).json({ message: 'proficiencies must be an array.' });
+      return;
+    }
+    if (!['replace', 'add', 'remove'].includes(operation)) {
+      res.status(400).json({ message: 'operation must be replace, add, or remove.' });
+      return;
+    }
+
+    const query = mongoose.Types.ObjectId.isValid(id) ? { _id: id } : { userID: id };
+    const previousWorker = await Worker.findOne(query);
+    if (!previousWorker) {
+      res.status(404).json({ message: 'Worker not found.' });
+      return;
+    }
+    const previousSnapshot = previousWorker.toObject();
+
+    const resolvedIds = await resolveProficiencyIds(proficiencies, req);
+    const existingIds = (previousWorker.proficiencies || []).map((value: any) =>
+      value._id ? value._id.toString() : value.toString()
+    );
+
+    let nextIds: mongoose.Types.ObjectId[];
+    if (operation === 'replace') {
+      nextIds = resolvedIds;
+    } else if (operation === 'add') {
+      const existingSet = new Set(existingIds);
+      nextIds = [
+        ...(previousWorker.proficiencies || []).map((value: any) =>
+          value._id ? new mongoose.Types.ObjectId(value._id) : new mongoose.Types.ObjectId(value)
+        ),
+        ...resolvedIds.filter((id) => !existingSet.has(id.toString())),
+      ];
+    } else {
+      const removeSet = new Set(resolvedIds.map((id) => id.toString()));
+      nextIds = (previousWorker.proficiencies || [])
+        .map((value: any) =>
+          value._id ? new mongoose.Types.ObjectId(value._id) : new mongoose.Types.ObjectId(value)
+        )
+        .filter((id) => !removeSet.has(id.toString()));
+    }
+
+    const uniqueIds = Array.from(
+      new Map(nextIds.map((id) => [id.toString(), id])).values()
+    );
+
+    previousWorker.proficiencies = uniqueIds;
+    await previousWorker.save();
+
+    const updatedWorker = await Worker.findById(previousWorker._id)
+      .populate('proficiencies', 'name')
+      .lean();
+
+    await recordAudit(req, {
+      action: 'update',
+      resourceType: 'Worker',
+      resourceId: String(previousWorker._id),
+      before: previousSnapshot,
+      after: updatedWorker,
+    });
+
+    res.status(200).json({
+      message: 'Worker proficiencies updated successfully.',
+      worker: updatedWorker,
+    });
+  } catch (error: any) {
+    res.status(400).json({ message: error.message || 'Failed to update worker proficiencies.' });
+  }
+};
+
+// ---------------------------------------------------------------------------
+// 6. DEACTIVATE OR DELETE WORKER
 // ---------------------------------------------------------------------------
 export const deleteWorker = async (req: Request, res: Response): Promise<void> => {
   try {

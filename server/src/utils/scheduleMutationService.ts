@@ -167,10 +167,17 @@ export class ScheduleMutationService {
     // Step 2: If 1-to-1 swap (targetShiftId exists), reassign Target Worker's slot to Requester
     if (request.targetShiftId) {
       const before = await Shift.findById(request.targetShiftId).session(session);
+      const targetAssignment = request.affectedAssignmentIds.find(
+        (item) => item.targetRequirementId && item.targetAssignmentId
+      );
+      if (!targetAssignment?.targetRequirementId || !targetAssignment.targetAssignmentId) {
+        throw new Error('Target shift assignment identifiers are missing from the swap request.');
+      }
       const res2 = await Shift.updateOne(
         {
           _id: request.targetShiftId,
-          'workstationAssignments.assignments.workerId': request.targetWorkerId
+          'workstationAssignments._id': targetAssignment.targetRequirementId,
+          'workstationAssignments.assignments._id': targetAssignment.targetAssignmentId
         },
         {
           $set: {
@@ -179,8 +186,8 @@ export class ScheduleMutationService {
         },
         {
           arrayFilters: [
-            { 'ws.assignments.workerId': request.targetWorkerId },
-            { 'assign.workerId': request.targetWorkerId }
+            { 'ws._id': targetAssignment.targetRequirementId },
+            { 'assign._id': targetAssignment.targetAssignmentId }
           ],
           session
         }

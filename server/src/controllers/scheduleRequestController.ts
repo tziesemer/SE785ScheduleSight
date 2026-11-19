@@ -245,6 +245,8 @@ export const createSwapRequest = async (req: Request, res: Response): Promise<vo
         {
           requirementId: requesterRequirement._id,
           assignmentId: new mongoose.Types.ObjectId(requesterAssignment.assignmentId),
+          targetRequirementId: targetRequirement._id,
+          targetAssignmentId: new mongoose.Types.ObjectId(targetAssignment.assignmentId),
         },
       ],
       reason: typeof reason === 'string' ? reason : '',

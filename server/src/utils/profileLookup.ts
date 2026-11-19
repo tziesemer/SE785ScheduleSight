@@ -1,4 +1,5 @@
 // utils/profileLookup.ts
+import mongoose from 'mongoose';
 import { Manager, Worker, Admin } from '../models/Profiles';
 import { ProfileRoleModel } from '../models/Notification';
 
@@ -10,10 +11,15 @@ export interface UserProfileInfo {
 }
 
 export const findProfileByUserID = async (userID: string): Promise<UserProfileInfo | null> => {
+  let idQuery: { _id: mongoose.Types.ObjectId } | null = null;
+  if (mongoose.Types.ObjectId.isValid(userID)) {
+    idQuery = { _id: new mongoose.Types.ObjectId(userID) };
+  }
+
   const [worker, manager, admin] = await Promise.all([
-    Worker.findOne({ userID }).lean(),
-    Manager.findOne({ userID }).lean(),
-    Admin.findOne({ userID }).lean(),
+    Worker.findOne(idQuery ? { $or: [{ userID }, idQuery] } : { userID }).lean(),
+    Manager.findOne(idQuery ? { $or: [{ userID }, idQuery] } : { userID }).lean(),
+    Admin.findOne(idQuery ? { $or: [{ userID }, idQuery] } : { userID }).lean(),
   ]);
 
   if (worker) return { userID: worker.userID, name: worker.name, email: worker.email, roleModel: 'Worker' };

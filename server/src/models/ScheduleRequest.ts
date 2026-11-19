@@ -33,6 +33,8 @@ export interface IScheduleRequest extends Document {
   affectedAssignmentIds: {
     requirementId: mongoose.Types.ObjectId;
     assignmentId: mongoose.Types.ObjectId;
+    targetRequirementId?: mongoose.Types.ObjectId;
+    targetAssignmentId?: mongoose.Types.ObjectId;
   }[];
 
   reason?: string;
@@ -79,6 +81,8 @@ const scheduleRequestSchema = new Schema<IScheduleRequest>(
       {
         requirementId: { type: Schema.Types.ObjectId, required: true },
         assignmentId: { type: Schema.Types.ObjectId, required: true },
+        targetRequirementId: { type: Schema.Types.ObjectId, default: null },
+        targetAssignmentId: { type: Schema.Types.ObjectId, default: null },
       },
     ],
     reason: { type: String, trim: true, default: '' },
