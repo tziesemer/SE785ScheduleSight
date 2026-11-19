@@ -79,11 +79,11 @@ export class ScheduleMutationService {
       const result = await Shift.updateOne(
         {
           _id: request.shiftId,
-          'workstations._id': item.requirementId
+          'workstationAssignments._id': item.requirementId
         },
         {
           $pull: {
-            'workstations.$[ws].assignments': {
+            'workstationAssignments.$[ws].assignments': {
               _id: item.assignmentId,
               workerId: request.requesterWorkerId
             }
@@ -129,12 +129,12 @@ export class ScheduleMutationService {
       const res1 = await Shift.updateOne(
         {
           _id: request.shiftId,
-          'workstations._id': item.requirementId,
-          'workstations.assignments._id': item.assignmentId
+          'workstationAssignments._id': item.requirementId,
+          'workstationAssignments.assignments._id': item.assignmentId
         },
         {
           $set: {
-            'workstations.$[ws].assignments.$[assign].workerId': request.targetWorkerId
+            'workstationAssignments.$[ws].assignments.$[assign].workerId': request.targetWorkerId
           }
         },
         {
@@ -170,11 +170,11 @@ export class ScheduleMutationService {
       const res2 = await Shift.updateOne(
         {
           _id: request.targetShiftId,
-          'workstations.assignments.workerId': request.targetWorkerId
+          'workstationAssignments.assignments.workerId': request.targetWorkerId
         },
         {
           $set: {
-            'workstations.$[ws].assignments.$[assign].workerId': request.requesterWorkerId
+            'workstationAssignments.$[ws].assignments.$[assign].workerId': request.requesterWorkerId
           }
         },
         {

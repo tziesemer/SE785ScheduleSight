@@ -58,9 +58,15 @@ export const createTimeOffRequest = async (req: Request, res: Response): Promise
       return;
     }
 
-    const { startsAt, endsAt } = req.body;
-    if (!startsAt || !endsAt) {
-      res.status(400).json({ message: 'Both startsAt and endsAt dates are required.' });
+    const { shiftId, affectedAssignmentIds, reason } = req.body;
+    if (
+      !mongoose.Types.ObjectId.isValid(shiftId) ||
+      !Array.isArray(affectedAssignmentIds) ||
+      affectedAssignmentIds.length === 0
+    ) {
+      res.status(400).json({
+        message: 'shiftId and affectedAssignmentIds are required for a time-off request.',
+      });
       return;
     }
 
@@ -70,15 +76,50 @@ export const createTimeOffRequest = async (req: Request, res: Response): Promise
       return;
     }
 
+    const normalizedAssignments = affectedAssignmentIds.map((item: any) => {
+      const requirementId = item.requirementId || item.workstationAssignmentId;
+      const assignmentId = item.assignmentId;
+      if (
+        !mongoose.Types.ObjectId.isValid(requirementId) ||
+        !mongoose.Types.ObjectId.isValid(assignmentId)
+      ) {
+        throw new Error('Each affected assignment must contain valid requirementId and assignmentId values.');
+      }
+      return {
+        requirementId: new mongoose.Types.ObjectId(requirementId),
+        assignmentId: new mongoose.Types.ObjectId(assignmentId),
+      };
+    });
+
+    const shift = await Shift.findById(shiftId);
+    if (!shift) {
+      res.status(404).json({ message: 'Shift not found.' });
+      return;
+    }
+
+    for (const item of normalizedAssignments) {
+      const requirement = shift.workstationAssignments.id(item.requirementId);
+      const assignment = requirement?.assignments.id(item.assignmentId);
+      if (
+        !requirement ||
+        !assignment ||
+        assignment.workerId.toString() !== requesterWorker._id.toString()
+      ) {
+        res.status(400).json({
+          message: 'One or more affected assignments do not belong to this worker on the requested shift.',
+        });
+        return;
+      }
+    }
+
     // Time-off requests route directly to 'pending' for manager review
     const newRequest = await ScheduleRequest.create({
-      requesterId: requesterWorker._id,
-      type: 'TIME_OFF',
+      requestType: 'time_off',
+      requesterWorkerId: requesterWorker._id,
+      shiftId: new mongoose.Types.ObjectId(shiftId),
+      affectedAssignmentIds: normalizedAssignments,
+      reason: typeof reason === 'string' ? reason : '',
       status: 'pending',
-      timeOffRange: {
-        startsAt: new Date(startsAt),
-        endsAt: new Date(endsAt)
-      }
     });
 
     await recordAudit(req, {
@@ -111,7 +152,7 @@ export const createSwapRequest = async (req: Request, res: Response): Promise<vo
       return;
     }
 
-    const { targetWorkerId, requesterAssignment, targetAssignment } = req.body;
+    const { targetWorkerId, requesterAssignment, targetAssignment, reason } = req.body;
 
     if (!targetWorkerId || !requesterAssignment || !targetAssignment) {
       res.status(400).json({
@@ -137,14 +178,76 @@ export const createSwapRequest = async (req: Request, res: Response): Promise<vo
       return;
     }
 
+    const requesterShiftId =
+      requesterAssignment.shiftId || requesterAssignment.shiftID;
+    const targetShiftId =
+      targetAssignment.shiftId || targetAssignment.shiftID;
+    const requesterRequirementId =
+      requesterAssignment.requirementId ||
+      requesterAssignment.workstationAssignmentId;
+    const targetRequirementId =
+      targetAssignment.requirementId ||
+      targetAssignment.workstationAssignmentId;
+
+    if (
+      !mongoose.Types.ObjectId.isValid(requesterShiftId) ||
+      !mongoose.Types.ObjectId.isValid(targetShiftId) ||
+      !mongoose.Types.ObjectId.isValid(requesterRequirementId) ||
+      !mongoose.Types.ObjectId.isValid(requesterAssignment.assignmentId) ||
+      !mongoose.Types.ObjectId.isValid(targetRequirementId) ||
+      !mongoose.Types.ObjectId.isValid(targetAssignment.assignmentId)
+    ) {
+      res.status(400).json({ message: 'Swap payload contains invalid shift or assignment identifiers.' });
+      return;
+    }
+
+    const [requesterShift, targetShift] = await Promise.all([
+      Shift.findById(requesterShiftId),
+      Shift.findById(targetShiftId),
+    ]);
+    if (!requesterShift || !targetShift) {
+      res.status(404).json({ message: 'One or both shifts for the swap were not found.' });
+      return;
+    }
+
+    const requesterRequirement =
+      requesterShift.workstationAssignments.id(requesterRequirementId);
+    const requesterAssignmentRecord =
+      requesterRequirement?.assignments.id(requesterAssignment.assignmentId);
+    const targetRequirement =
+      targetShift.workstationAssignments.id(targetRequirementId);
+    const targetAssignmentRecord =
+      targetRequirement?.assignments.id(targetAssignment.assignmentId);
+
+    if (
+      !requesterRequirement ||
+      !requesterAssignmentRecord ||
+      requesterAssignmentRecord.workerId.toString() !== requesterWorker._id.toString() ||
+      !targetRequirement ||
+      !targetAssignmentRecord ||
+      targetAssignmentRecord.workerId.toString() !== targetWorker._id.toString()
+    ) {
+      res.status(400).json({
+        message: 'The requester and target assignments must belong to the selected workers.',
+      });
+      return;
+    }
+
     // Swaps begin in 'peer_pending' status until accepted by peer
     const newSwap = await ScheduleRequest.create({
-      requesterId: requesterWorker._id,
+      requestType: 'swap',
+      requesterWorkerId: requesterWorker._id,
+      shiftId: requesterShift._id,
       targetWorkerId: targetWorker._id,
-      type: 'SWAP',
+      targetShiftId: targetShift._id,
       status: 'peer_pending',
-      requesterAssignment,
-      targetAssignment
+      affectedAssignmentIds: [
+        {
+          requirementId: requesterRequirement._id,
+          assignmentId: new mongoose.Types.ObjectId(requesterAssignment.assignmentId),
+        },
+      ],
+      reason: typeof reason === 'string' ? reason : '',
     });
 
     await recordAudit(req, {
@@ -197,7 +300,7 @@ export const handlePeerAction = async (req: Request, res: Response): Promise<voi
       return;
     }
 
-    if (request.type !== 'SWAP') {
+    if (request.requestType !== 'swap') {
       res.status(400).json({ message: 'Peer action only applies to SWAP requests.' });
       return;
     }
@@ -219,7 +322,7 @@ export const handlePeerAction = async (req: Request, res: Response): Promise<voi
     const before = request.toObject();
     request.status = accepted ? 'pending' : 'rejected';
     if (!accepted) {
-      request.rejectionReason = 'Declined by peer worker';
+      request.managerNotes = 'Declined by peer worker';
     }
     await request.save();
     await recordAudit(req, {
@@ -257,21 +360,27 @@ export const getScheduleRequests = async (req: Request, res: Response): Promise<
     const query: Record<string, any> = {};
 
     if (status) query.status = status;
-    if (type) query.type = type;
+    if (type) {
+      if (!['time_off', 'swap'].includes(String(type))) {
+        res.status(400).json({ message: 'type must be time_off or swap.' });
+        return;
+      }
+      query.requestType = type;
+    }
 
     // Workers see requests where they are requester or target; Managers see all requests
     if (account.accountType === 'Worker') {
       const worker = await Worker.findOne({ _id: account.profile });
       if (worker) {
-        query.$or = [{ requesterId: worker._id }, { targetWorkerId: worker._id }];
+        query.$or = [{ requesterWorkerId: worker._id }, { targetWorkerId: worker._id }];
       }
     }
 
     const requests = await ScheduleRequest.find(query)
       .sort({ createdAt: -1 })
-      .populate('requesterId', 'userID name email designation')
+      .populate('requesterWorkerId', 'userID name email designation')
       .populate('targetWorkerId', 'userID name email designation')
-      .populate('managerReviewerId', 'userID name email')
+      .populate('reviewedBy', 'username accountType')
       .lean();
 
     res.status(200).json({ count: requests.length, requests });
@@ -303,7 +412,7 @@ export const reviewScheduleRequest = async (req: Request, res: Response): Promis
       // Execute atomic schedule mutation transaction (pull worker or swap assignments)
       const updatedRequest = await ScheduleMutationService.approveRequest(
         id,
-        account.profile.toString(),
+        account._id.toString(),
         req
       );
       res.status(200).json({ message: 'Schedule request approved and schedule updated.', request: updatedRequest });
@@ -316,8 +425,9 @@ export const reviewScheduleRequest = async (req: Request, res: Response): Promis
 
       const before = request.toObject();
       request.status = 'rejected';
-      request.managerReviewerId = new mongoose.Types.ObjectId(account.profile.toString());
-      request.rejectionReason = rejectionReason || 'Rejected by manager';
+      request.reviewedBy = new mongoose.Types.ObjectId(account._id.toString());
+      request.reviewedAt = new Date();
+      request.managerNotes = rejectionReason || 'Rejected by manager';
       await request.save();
       await recordAudit(req, {
         action: 'update',

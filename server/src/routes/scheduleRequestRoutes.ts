@@ -16,7 +16,7 @@ import {
   getScheduleRequests,
   reviewScheduleRequest,
 } from '../controllers/scheduleRequestController';
-import { protect } from '../middlewares/authMiddleware';
+import { protect, managerOnly } from '../middlewares/authMiddleware';
 
 const router = Router();
 
@@ -30,6 +30,6 @@ router.patch('/:id/peer-action', protect, handlePeerAction);
 
 // Listing & Manager Decisions
 router.get('/', protect, getScheduleRequests);
-router.patch('/:id/review', protect, reviewScheduleRequest);
+router.patch('/:id/review', protect, managerOnly, reviewScheduleRequest);
 
 export default router;
