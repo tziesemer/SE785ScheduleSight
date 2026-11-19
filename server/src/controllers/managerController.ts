@@ -13,6 +13,7 @@ import { Manager } from '../models/Profiles';
 import { Account } from '../models/Account';
 import { getNextCustomId } from '../models/Counter';
 import { sendWorkerWelcomeEmail } from '../utils/emailService'; // Reusable for Manager credentials email
+import { discardAuditLogs, flushAuditLogs, recordAudit } from '../utils/auditTrail';
 
 // ---------------------------------------------------------------------------
 // 1. CREATE MANAGER (Creates Manager Profile + Login Account)
@@ -71,7 +72,7 @@ export const createManager = async (req: Request, res: Response): Promise<void> 
 
     // 3. Hash Password & Create Linked Account (Type: 'Manager')
     const hashedPassword = await bcrypt.hash(tempPassword, 10);
-    await Account.create(
+    const [newAccount] = await Account.create(
       [
         {
           username: username.toLowerCase(),
@@ -85,7 +86,23 @@ export const createManager = async (req: Request, res: Response): Promise<void> 
       { session }
     );
 
+    await recordAudit(req, {
+      action: 'create',
+      resourceType: 'Manager',
+      resourceId: String(newManager._id),
+      after: newManager,
+      session,
+    });
+    await recordAudit(req, {
+      action: 'create',
+      resourceType: 'Account',
+      resourceId: String(newAccount._id),
+      after: newAccount,
+      session,
+    });
+
     await session.commitTransaction();
+    flushAuditLogs(req);
     session.endSession();
 
     // 4. Dispatch welcome email asynchronously
@@ -106,6 +123,7 @@ export const createManager = async (req: Request, res: Response): Promise<void> 
     });
   } catch (error: any) {
     await session.abortTransaction();
+    discardAuditLogs(req);
     session.endSession();
     console.error('Error creating manager:', error);
     res.status(500).json({ message: error.message || 'Failed to create manager.' });
@@ -231,6 +249,7 @@ export const updateManager = async (req: Request, res: Response): Promise<void> 
     }
 
     const query = mongoose.Types.ObjectId.isValid(id) ? { _id: id } : { userID: id };
+    const previousManager = await Manager.findOne(query).lean();
 
     const updatedManager = await Manager.findOneAndUpdate(
       query,
@@ -242,6 +261,14 @@ export const updateManager = async (req: Request, res: Response): Promise<void> 
       res.status(404).json({ message: 'Manager not found.' });
       return;
     }
+
+    await recordAudit(req, {
+      action: 'update',
+      resourceType: 'Manager',
+      resourceId: String(updatedManager._id),
+      before: previousManager,
+      after: updatedManager,
+    });
 
     res.status(200).json({
       message: 'Manager updated successfully.',
@@ -267,7 +294,22 @@ export const deleteManager = async (req: Request, res: Response): Promise<void> 
     }
 
     // Soft delete: sets account status to inactive
-    await Account.findOneAndUpdate({ profile: manager._id }, { accountStatus: 'inactive' });
+    const previousAccount = await Account.findOne({ profile: manager._id }).lean();
+    const updatedAccount = await Account.findOneAndUpdate(
+      { profile: manager._id },
+      { accountStatus: 'inactive' },
+      { new: true }
+    ).lean();
+
+    if (updatedAccount) {
+      await recordAudit(req, {
+        action: 'update',
+        resourceType: 'Account',
+        resourceId: String(updatedAccount._id),
+        before: previousAccount,
+        after: updatedAccount,
+      });
+    }
 
     res.status(200).json({ message: `Manager ${manager.name} deactivated successfully.` });
   } catch (error) {

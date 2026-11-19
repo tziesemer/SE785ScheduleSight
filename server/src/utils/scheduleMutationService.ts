@@ -8,12 +8,18 @@
 import mongoose from 'mongoose';
 import { Shift } from '../models/shift';
 import { ScheduleRequest, IScheduleRequest } from '../models/ScheduleRequest';
+import type { Request } from 'express';
+import { discardAuditLogs, flushAuditLogs, recordAudit } from './auditTrail';
 
 export class ScheduleMutationService {
   /**
    * Executes atomic Mongoose transaction to mutate the schedule based on request type
    */
-  static async approveRequest(requestId: string, reviewerAccountId: string): Promise<IScheduleRequest> {
+  static async approveRequest(
+    requestId: string,
+    reviewerAccountId: string,
+    req: Request
+  ): Promise<IScheduleRequest> {
     const session = await mongoose.startSession();
     session.startTransaction();
 
@@ -28,21 +34,32 @@ export class ScheduleMutationService {
         throw new Error(`Cannot approve request in status: ${request.status}`);
       }
 
+      const before = request.toObject();
       if (request.requestType === 'time_off') {
-        await this.handleTimeOffApproval(request, session);
+        await this.handleTimeOffApproval(request, session, req);
       } else if (request.requestType === 'swap') {
-        await this.handleSwapApproval(request, session);
+        await this.handleSwapApproval(request, session, req);
       }
 
       request.status = 'approved';
       request.reviewedBy = new mongoose.Types.ObjectId(reviewerAccountId);
       request.reviewedAt = new Date();
       await request.save({ session });
+      await recordAudit(req, {
+        action: 'update',
+        resourceType: 'ScheduleRequest',
+        resourceId: String(request._id),
+        before,
+        after: request,
+        session,
+      });
 
       await session.commitTransaction();
+      flushAuditLogs(req);
       return request;
     } catch (error) {
       await session.abortTransaction();
+      discardAuditLogs(req);
       throw error;
     } finally {
       session.endSession();
@@ -54,10 +71,12 @@ export class ScheduleMutationService {
    */
   private static async handleTimeOffApproval(
     request: IScheduleRequest,
-    session: mongoose.ClientSession
+    session: mongoose.ClientSession,
+    req: Request
   ): Promise<void> {
     for (const item of request.affectedAssignmentIds) {
-      await Shift.updateOne(
+      const before = await Shift.findById(request.shiftId).session(session);
+      const result = await Shift.updateOne(
         {
           _id: request.shiftId,
           'workstations._id': item.requirementId
@@ -75,6 +94,20 @@ export class ScheduleMutationService {
           session
         }
       );
+
+      if (result.modifiedCount > 0 && before) {
+        const after = await Shift.findById(request.shiftId).session(session);
+        if (after) {
+          await recordAudit(req, {
+            action: 'update',
+            resourceType: 'Shift',
+            resourceId: String(after._id),
+            before,
+            after,
+            session,
+          });
+        }
+      }
     }
   }
 
@@ -83,7 +116,8 @@ export class ScheduleMutationService {
    */
   private static async handleSwapApproval(
     request: IScheduleRequest,
-    session: mongoose.ClientSession
+    session: mongoose.ClientSession,
+    req: Request
   ): Promise<void> {
     if (!request.targetWorkerId) {
       throw new Error('Invalid swap request: Target worker ID is required.');
@@ -91,6 +125,7 @@ export class ScheduleMutationService {
 
     // Step 1: Reassign Requester's primary shift slot to Target Worker
     for (const item of request.affectedAssignmentIds) {
+      const before = await Shift.findById(request.shiftId).session(session);
       const res1 = await Shift.updateOne(
         {
           _id: request.shiftId,
@@ -114,10 +149,24 @@ export class ScheduleMutationService {
       if (res1.modifiedCount === 0) {
         throw new Error('Failed to update requester assignment during shift swap.');
       }
+      if (before) {
+        const after = await Shift.findById(request.shiftId).session(session);
+        if (after) {
+          await recordAudit(req, {
+            action: 'update',
+            resourceType: 'Shift',
+            resourceId: String(after._id),
+            before,
+            after,
+            session,
+          });
+        }
+      }
     }
 
     // Step 2: If 1-to-1 swap (targetShiftId exists), reassign Target Worker's slot to Requester
     if (request.targetShiftId) {
+      const before = await Shift.findById(request.targetShiftId).session(session);
       const res2 = await Shift.updateOne(
         {
           _id: request.targetShiftId,
@@ -139,6 +188,19 @@ export class ScheduleMutationService {
 
       if (res2.modifiedCount === 0) {
         throw new Error('Failed to update target worker assignment during shift swap.');
+      }
+      if (before) {
+        const after = await Shift.findById(request.targetShiftId).session(session);
+        if (after) {
+          await recordAudit(req, {
+            action: 'update',
+            resourceType: 'Shift',
+            resourceId: String(after._id),
+            before,
+            after,
+            session,
+          });
+        }
       }
     }
   }

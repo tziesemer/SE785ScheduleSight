@@ -11,6 +11,7 @@ import { ScheduleRequest } from '../models/ScheduleRequest';
 import { Shift } from '../models/shift';
 import { Worker } from '../models/Profiles';
 import { ScheduleMutationService } from '../utils/scheduleMutationService';
+import { recordAudit } from '../utils/auditTrail';
 import {
   triggerTimeOffCreated,
   triggerSwapInitiated,
@@ -80,6 +81,13 @@ export const createTimeOffRequest = async (req: Request, res: Response): Promise
       }
     });
 
+    await recordAudit(req, {
+      action: 'create',
+      resourceType: 'ScheduleRequest',
+      resourceId: String(newRequest._id),
+      after: newRequest,
+    });
+
     // Notify all active managers asynchronously
     await triggerTimeOffCreated(newRequest);
 
@@ -137,6 +145,13 @@ export const createSwapRequest = async (req: Request, res: Response): Promise<vo
       status: 'peer_pending',
       requesterAssignment,
       targetAssignment
+    });
+
+    await recordAudit(req, {
+      action: 'create',
+      resourceType: 'ScheduleRequest',
+      resourceId: String(newSwap._id),
+      after: newSwap,
     });
 
     // Notify target peer about the trade invitation
@@ -201,11 +216,19 @@ export const handlePeerAction = async (req: Request, res: Response): Promise<voi
     const accepted = action === 'accept';
 
     // Transition status: peer acceptance moves request to 'pending' (manager review), decline sets to 'rejected'
+    const before = request.toObject();
     request.status = accepted ? 'pending' : 'rejected';
     if (!accepted) {
       request.rejectionReason = 'Declined by peer worker';
     }
     await request.save();
+    await recordAudit(req, {
+      action: 'update',
+      resourceType: 'ScheduleRequest',
+      resourceId: String(request._id),
+      before,
+      after: request,
+    });
 
     // Trigger notification: notifies managers if accepted, or requester if declined
     await triggerPeerSwapResponse(request, accepted);
@@ -278,7 +301,11 @@ export const reviewScheduleRequest = async (req: Request, res: Response): Promis
 
     if (decision === 'approve') {
       // Execute atomic schedule mutation transaction (pull worker or swap assignments)
-      const updatedRequest = await ScheduleMutationService.approveRequest(id, account.profile.toString());
+      const updatedRequest = await ScheduleMutationService.approveRequest(
+        id,
+        account.profile.toString(),
+        req
+      );
       res.status(200).json({ message: 'Schedule request approved and schedule updated.', request: updatedRequest });
     } else {
       const request = await ScheduleRequest.findById(id);
@@ -287,10 +314,18 @@ export const reviewScheduleRequest = async (req: Request, res: Response): Promis
         return;
       }
 
+      const before = request.toObject();
       request.status = 'rejected';
       request.managerReviewerId = new mongoose.Types.ObjectId(account.profile.toString());
       request.rejectionReason = rejectionReason || 'Rejected by manager';
       await request.save();
+      await recordAudit(req, {
+        action: 'update',
+        resourceType: 'ScheduleRequest',
+        resourceId: String(request._id),
+        before,
+        after: request,
+      });
 
       res.status(200).json({ message: 'Schedule request rejected.', request });
     }

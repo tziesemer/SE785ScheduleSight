@@ -15,13 +15,14 @@ import {
   updateProficiency,
   deleteProficiency
 } from '../controllers/proficiencyController';
+import { protect } from '../middlewares/authMiddleware';
 
 const router = Router();
 
-router.post('/', createProficiency);
+router.post('/', protect, createProficiency);
 router.get('/', getProficiencies);
 router.get('/:id', getProficiencyById);
-router.put('/:id', updateProficiency);
-router.delete('/:id', deleteProficiency);
+router.put('/:id', protect, updateProficiency);
+router.delete('/:id', protect, deleteProficiency);
 
 export default router;

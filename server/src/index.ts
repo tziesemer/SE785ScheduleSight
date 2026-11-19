@@ -23,9 +23,13 @@ import shiftRoutes from './routes/shiftRoutes';
 import scheduleRequestRoutes from './routes/scheduleRequestRoutes';
 import managerRoutes from './routes/managerRoutes';
 import notificationRoutes from './routes/notificationRoutes';
+import errorHandler from './middlewares/error-handler'
+import logger from './utils/logger'
+import { AuditLog } from './models/AuditLog'
 
 const bootstrap = async () => {
   await mongo.connect()
+  await AuditLog.init()
 
   app.get('/', (req, res) => {
     res.status(200).send('Hello, world!')
@@ -45,9 +49,16 @@ const bootstrap = async () => {
   app.use('/api/notifications', notificationRoutes);
   // add rest of routes here...
 
+  app.use(errorHandler)
+
   app.listen(PORT, () => {
-    console.log(`✅ Server is listening on port: ${PORT}`)
+    logger.info('server_listening', { port: PORT })
   })
 }
 
-bootstrap()
+bootstrap().catch((error: unknown) => {
+  logger.error('server_startup_failed', {
+    errorName: error instanceof Error ? error.name : 'UnknownError',
+  })
+  process.exitCode = 1
+})

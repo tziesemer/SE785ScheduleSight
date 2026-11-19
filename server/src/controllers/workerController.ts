@@ -16,6 +16,7 @@ import { Account } from '../models/Account';
 import { Proficiency } from '../models/Proficiency';
 import { getNextCustomId } from '../models/Counter';
 import { sendWorkerWelcomeEmail } from '../utils/emailService';
+import { discardAuditLogs, flushAuditLogs, recordAudit } from '../utils/auditTrail';
 
 
 // ---------------------------------------------------------------------------
@@ -24,6 +25,7 @@ import { sendWorkerWelcomeEmail } from '../utils/emailService';
 // ---------------------------------------------------------------------------
 const resolveProficiencyIds = async (
   items: any[],
+  req: Request,
   session?: ClientSession
 ): Promise<mongoose.Types.ObjectId[]> => {
   if (!Array.isArray(items) || items.length === 0) {
@@ -59,6 +61,13 @@ const resolveProficiencyIds = async (
         session ? { session } : {}
       );
       profDoc = created;
+      await recordAudit(req, {
+        action: 'create',
+        resourceType: 'Proficiency',
+        resourceId: String(profDoc._id),
+        after: profDoc,
+        session,
+      });
     }
 
     resolvedIds.push(profDoc._id as mongoose.Types.ObjectId);
@@ -124,7 +133,7 @@ export const createWorker = async (req: Request, res: Response): Promise<void> =
     const generatedUserId = await getNextCustomId('worker', 'WRK', 3, session);
 
     // 2. Resolve / Create proficiencies
-    const resolvedProficiencyIds = await resolveProficiencyIds(proficienciesInput, session);
+    const resolvedProficiencyIds = await resolveProficiencyIds(proficienciesInput, req, session);
 
     // 3. Normalize accommodations
     const cleanAccommodations = Array.isArray(accommodationsInput)
@@ -153,7 +162,7 @@ export const createWorker = async (req: Request, res: Response): Promise<void> =
 
     // 5. Hash Password & Create Linked Account
     const hashedPassword = await bcrypt.hash(tempPassword, 10);
-    await Account.create(
+    const [newAccount] = await Account.create(
       [
         {
           username: username.toLowerCase(),
@@ -167,7 +176,23 @@ export const createWorker = async (req: Request, res: Response): Promise<void> =
       { session }
     );
 
+    await recordAudit(req, {
+      action: 'create',
+      resourceType: 'Worker',
+      resourceId: String(newWorker._id),
+      after: newWorker,
+      session,
+    });
+    await recordAudit(req, {
+      action: 'create',
+      resourceType: 'Account',
+      resourceId: String(newAccount._id),
+      after: newAccount,
+      session,
+    });
+
     await session.commitTransaction();
+    flushAuditLogs(req);
     session.endSession();
 
     // 6. Dispatch welcome email
@@ -190,6 +215,7 @@ export const createWorker = async (req: Request, res: Response): Promise<void> =
     });
   } catch (error: any) {
     await session.abortTransaction();
+    discardAuditLogs(req);
     session.endSession();
     console.error('Error creating worker:', error);
     res.status(500).json({ message: error.message || 'Failed to create worker.' });
@@ -364,10 +390,11 @@ export const updateWorker = async (req: Request, res: Response): Promise<void> =
 
     // Handle proficiency updates (creates missing ones if requested)
     if (req.body.proficiencies !== undefined) {
-      updates.proficiencies = await resolveProficiencyIds(req.body.proficiencies);
+      updates.proficiencies = await resolveProficiencyIds(req.body.proficiencies, req);
     }
 
     const query = mongoose.Types.ObjectId.isValid(id) ? { _id: id } : { userID: id };
+    const previousWorker = await Worker.findOne(query).lean();
 
     const updatedWorker = await Worker.findOneAndUpdate(
       query,
@@ -381,6 +408,14 @@ export const updateWorker = async (req: Request, res: Response): Promise<void> =
       res.status(404).json({ message: 'Worker not found.' });
       return;
     }
+
+    await recordAudit(req, {
+      action: 'update',
+      resourceType: 'Worker',
+      resourceId: String(updatedWorker._id),
+      before: previousWorker,
+      after: updatedWorker,
+    });
 
     res.status(200).json({
       message: 'Worker updated successfully.',
@@ -406,7 +441,22 @@ export const deleteWorker = async (req: Request, res: Response): Promise<void> =
     }
 
     // Soft delete: set account status to inactive so historical shift data stays intact
-    await Account.findOneAndUpdate({ profile: worker._id }, { accountStatus: 'inactive' });
+    const previousAccount = await Account.findOne({ profile: worker._id }).lean();
+    const updatedAccount = await Account.findOneAndUpdate(
+      { profile: worker._id },
+      { accountStatus: 'inactive' },
+      { new: true }
+    ).lean();
+
+    if (updatedAccount) {
+      await recordAudit(req, {
+        action: 'update',
+        resourceType: 'Account',
+        resourceId: String(updatedAccount._id),
+        before: previousAccount,
+        after: updatedAccount,
+      });
+    }
 
     res.status(200).json({ message: `Worker ${worker.name} deactivated successfully.` });
   } catch (error) {

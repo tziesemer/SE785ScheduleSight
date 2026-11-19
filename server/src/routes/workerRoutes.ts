@@ -15,13 +15,14 @@ import {
   updateWorker,
   deleteWorker
 } from '../controllers/workerController';
+import { protect } from '../middlewares/authMiddleware';
 
 const router = Router();
 
-router.post('/', createWorker);
+router.post('/', protect, createWorker);
 router.get('/', getWorkers);
 router.get('/:id', getWorkerById);
-router.put('/:id', updateWorker);
-router.delete('/:id', deleteWorker);
+router.put('/:id', protect, updateWorker);
+router.delete('/:id', protect, deleteWorker);
 
 export default router;

@@ -10,6 +10,7 @@
 import { Request, Response } from 'express';
 import mongoose from 'mongoose';
 import { Shift, IShift } from '../models/shift';
+import { recordAudit } from '../utils/auditTrail';
 import {
   isValidDateRange,
   getAssignmentMinutes,
@@ -86,6 +87,13 @@ export const createShift = async (req: AuthRequest, res: Response): Promise<void
       updatedBy: userId,
     });
 
+    await recordAudit(req, {
+      action: 'create',
+      resourceType: 'Shift',
+      resourceId: String(shift._id),
+      after: shift,
+    });
+
     const populatedShift = await populateShift(Shift.findById(shift._id));
     res.status(201).json(populatedShift);
   } catch (error: any) {
@@ -106,6 +114,7 @@ export const updateShift = async (req: AuthRequest, res: Response): Promise<void
       return;
     }
 
+    const before = shift.toObject();
     const allowedFields: (keyof IShift)[] = ['siteId', 'name', 'startsAt', 'endsAt', 'timezone', 'status'];
     for (const field of allowedFields) {
       if (req.body[field] !== undefined) {
@@ -120,6 +129,13 @@ export const updateShift = async (req: AuthRequest, res: Response): Promise<void
 
     shift.updatedBy = req.user?._id || req.user?.id;
     await shift.save();
+    await recordAudit(req, {
+      action: 'update',
+      resourceType: 'Shift',
+      resourceId: String(shift._id),
+      before,
+      after: shift,
+    });
 
     const populatedShift = await populateShift(Shift.findById(shift._id));
     res.status(200).json(populatedShift);
@@ -141,6 +157,7 @@ export const addWorkstationRequirement = async (req: AuthRequest, res: Response)
       return;
     }
 
+    const before = shift.toObject();
     const { workstationId, requiredWorkers = 1, startsAt, endsAt } = req.body;
 
     if (!isValidDateRange(startsAt, endsAt)) {
@@ -165,6 +182,13 @@ export const addWorkstationRequirement = async (req: AuthRequest, res: Response)
 
     shift.updatedBy = req.user?._id || req.user?.id;
     await shift.save();
+    await recordAudit(req, {
+      action: 'update',
+      resourceType: 'Shift',
+      resourceId: String(shift._id),
+      before,
+      after: shift,
+    });
 
     const populatedShift = await populateShift(Shift.findById(shift._id));
     res.status(201).json(populatedShift);
@@ -189,6 +213,7 @@ export const addWorkerAssignment = async (req: AuthRequest, res: Response): Prom
       return;
     }
 
+    const before = shift.toObject();
     const workstationAssignment = shift.workstationAssignments.id(workstationAssignmentId);
     if (!workstationAssignment) {
       res.status(404).json({ message: 'Workstation requirement not found in this shift.' });
@@ -268,6 +293,13 @@ export const addWorkerAssignment = async (req: AuthRequest, res: Response): Prom
     workstationAssignment.assignments.push(candidateAssignment as any);
     shift.updatedBy = req.user?._id || req.user?.id;
     await shift.save();
+    await recordAudit(req, {
+      action: 'update',
+      resourceType: 'Shift',
+      resourceId: String(shift._id),
+      before,
+      after: shift,
+    });
 
     const populatedShift = await populateShift(Shift.findById(shift._id));
     res.status(201).json(populatedShift);
@@ -292,6 +324,7 @@ export const updateWorkerAssignment = async (req: AuthRequest, res: Response): P
       return;
     }
 
+    const before = shift.toObject();
     const workstationAssignment = shift.workstationAssignments.id(workstationAssignmentId);
     if (!workstationAssignment) {
       res.status(404).json({ message: 'Workstation requirement not found in this shift.' });
@@ -389,6 +422,13 @@ export const updateWorkerAssignment = async (req: AuthRequest, res: Response): P
 
     shift.updatedBy = req.user?._id || req.user?.id;
     await shift.save();
+    await recordAudit(req, {
+      action: 'update',
+      resourceType: 'Shift',
+      resourceId: String(shift._id),
+      before,
+      after: shift,
+    });
 
     const populatedShift = await populateShift(Shift.findById(shift._id));
     res.status(200).json(populatedShift);
@@ -424,9 +464,17 @@ export const deleteWorkerAssignment = async (req: AuthRequest, res: Response): P
       return;
     }
 
+    const before = shift.toObject();
     assignment.deleteOne();
     shift.updatedBy = req.user?._id || req.user?.id;
     await shift.save();
+    await recordAudit(req, {
+      action: 'update',
+      resourceType: 'Shift',
+      resourceId: String(shift._id),
+      before,
+      after: shift,
+    });
 
     res.status(204).send();
   } catch (error: any) {
@@ -447,9 +495,17 @@ export const publishShift = async (req: AuthRequest, res: Response): Promise<voi
       return;
     }
 
+    const before = shift.toObject();
     shift.status = 'published';
     shift.updatedBy = req.user?._id || req.user?.id;
     await shift.save();
+    await recordAudit(req, {
+      action: 'update',
+      resourceType: 'Shift',
+      resourceId: String(shift._id),
+      before,
+      after: shift,
+    });
 
     const populatedShift = await populateShift(Shift.findById(shift._id));
     res.status(200).json(populatedShift);

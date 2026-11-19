@@ -7,6 +7,7 @@
 
 import { Request, Response } from 'express';
 import { Notification } from '../models/Notification';
+import { recordAudit } from '../utils/auditTrail';
 
 export class NotificationController {
   /**
@@ -68,6 +69,7 @@ export class NotificationController {
 
       const { id } = req.params;
       const recipientID = account.profile.toString();
+      const before = await Notification.findOne({ _id: id, recipientID }).lean();
 
       const notification = await Notification.findOneAndUpdate(
         { _id: id, recipientID },
@@ -79,6 +81,14 @@ export class NotificationController {
         res.status(404).json({ message: 'Notification not found or access denied.' });
         return;
       }
+
+      await recordAudit(req, {
+        action: 'update',
+        resourceType: 'Notification',
+        resourceId: String(notification._id),
+        before,
+        after: notification,
+      });
 
       res.status(200).json({
         message: 'Notification marked as read.',
@@ -107,6 +117,16 @@ export class NotificationController {
         { recipientID, isRead: false },
         { $set: { isRead: true } }
       );
+
+      if (result.modifiedCount > 0) {
+        await recordAudit(req, {
+          action: 'update',
+          resourceType: 'Notification',
+          resourceId: `bulk:${recipientID}`,
+          before: { unreadCount: result.modifiedCount },
+          after: { unreadCount: 0 },
+        });
+      }
 
       res.status(200).json({
         message: 'All notifications marked as read.',

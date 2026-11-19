@@ -11,6 +11,7 @@ import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import Account from '../models/Account';
 import { Admin, Manager, Worker } from '../models/Profiles'; // Adjust relative path if needed
+import { recordAudit } from '../utils/auditTrail';
 
 const router = Router();
 
@@ -132,11 +133,30 @@ router.post('/change-password', async (req: Request, res: Response): Promise<voi
       return;
     }
 
+    const before = {
+      mustChangePassword: account.mustChangePassword,
+      accountStatus: account.accountStatus,
+    };
+
     // Hash new password and clear the flag
     const hashedPassword = await bcrypt.hash(newPassword, 10);
     account.password = hashedPassword;
     account.mustChangePassword = false;
     await account.save();
+    await recordAudit(req, {
+      action: 'update',
+      resourceType: 'Account',
+      resourceId: String(account._id),
+      before,
+      after: {
+        mustChangePassword: account.mustChangePassword,
+        accountStatus: account.accountStatus,
+      },
+      actor: {
+        accountId: String(account._id),
+        role: account.accountType,
+      },
+    });
 
     // Now issue full standard token so user is automatically logged in
     const fullToken = jwt.sign(

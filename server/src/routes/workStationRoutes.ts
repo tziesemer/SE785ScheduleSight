@@ -15,13 +15,14 @@ import {
     updateWorkstation,
     deleteWorkstation
 } from '../controllers/workStationController';
+import { protect } from '../middlewares/authMiddleware';
 
 const router = Router();
 
-router.post('/', createWorkstation);
+router.post('/', protect, createWorkstation);
 router.get('/', getWorkstations);
 router.get('/:id', getWorkstationById);
-router.put('/:id', updateWorkstation);
-router.delete('/:id', deleteWorkstation);
+router.put('/:id', protect, updateWorkstation);
+router.delete('/:id', protect, deleteWorkstation);
 
 export default router;

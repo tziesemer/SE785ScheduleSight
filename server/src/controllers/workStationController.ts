@@ -11,12 +11,19 @@ import { Request, Response } from 'express';
 import mongoose from 'mongoose';
 import bcrypt from 'bcrypt';
 import { Workstation } from '../models/Workstation';
+import { recordAudit } from '../utils/auditTrail';
 
 export const createWorkstation = async (req: Request, res: Response) => {
     try {
         const { name, priorityOrder, categoryTags } = req.body;
         const newWorkstation = new Workstation({ name, priorityOrder, categoryTags });
         await newWorkstation.save();
+        await recordAudit(req, {
+            action: 'create',
+            resourceType: 'Workstation',
+            resourceId: String(newWorkstation._id),
+            after: newWorkstation,
+        });
         res.status(201).json(newWorkstation);
     } catch (error) {
         res.status(500).json({ error: 'Failed to create workstation' });
@@ -51,6 +58,7 @@ export const updateWorkstation = async (req: Request, res: Response): Promise<vo
     try {
         const { id } = req.params;
         const { name, priorityOrder, categoryTags } = req.body;
+        const previousWorkstation = await Workstation.findById(id).lean();
         const workstation = await Workstation.findByIdAndUpdate(
             id,
             { name, priorityOrder, categoryTags },
@@ -60,6 +68,13 @@ export const updateWorkstation = async (req: Request, res: Response): Promise<vo
             res.status(404).json({ error: 'Workstation not found' });
             return;
         }
+        await recordAudit(req, {
+            action: 'update',
+            resourceType: 'Workstation',
+            resourceId: String(workstation._id),
+            before: previousWorkstation,
+            after: workstation,
+        });
         res.status(200).json(workstation);
     } catch (error) {
         res.status(500).json({ error: 'Failed to update workstation' });
@@ -74,6 +89,12 @@ export const deleteWorkstation = async (req: Request, res: Response): Promise<vo
             res.status(404).json({ error: 'Workstation not found' });
             return;
         }
+        await recordAudit(req, {
+            action: 'delete',
+            resourceType: 'Workstation',
+            resourceId: String(workstation._id),
+            before: workstation,
+        });
         res.status(200).json({ message: 'Workstation deleted successfully' });
     } catch (error) {
         res.status(500).json({ error: 'Failed to delete workstation' });

@@ -11,6 +11,7 @@ import { Request, Response } from 'express';
 import mongoose from 'mongoose';
 import { Proficiency } from '../models/Proficiency';
 import { Worker } from '../models/Profiles';
+import { recordAudit } from '../utils/auditTrail';
 
 // ==========================================
 // 1. Create a Proficiency
@@ -27,6 +28,13 @@ export const createProficiency = async (req: Request, res: Response): Promise<vo
 
     const newProficiency = await Proficiency.create({
       name: name.trim()
+    });
+
+    await recordAudit(req, {
+      action: 'create',
+      resourceType: 'Proficiency',
+      resourceId: String(newProficiency._id),
+      after: newProficiency,
     });
 
     res.status(201).json(newProficiency);
@@ -130,6 +138,7 @@ export const updateProficiency = async (req: Request, res: Response): Promise<vo
       return;
     }
 
+    const previousProficiency = await Proficiency.findById(id).lean();
     const updatedProficiency = await Proficiency.findByIdAndUpdate(
       id,
       { name: name.trim() },
@@ -140,6 +149,14 @@ export const updateProficiency = async (req: Request, res: Response): Promise<vo
       res.status(404).json({ message: 'Proficiency not found.' });
       return;
     }
+
+    await recordAudit(req, {
+      action: 'update',
+      resourceType: 'Proficiency',
+      resourceId: String(updatedProficiency._id),
+      before: previousProficiency,
+      after: updatedProficiency,
+    });
 
     res.status(200).json(updatedProficiency);
   } catch (error: any) {
@@ -179,6 +196,13 @@ export const deleteProficiency = async (req: Request, res: Response): Promise<vo
       res.status(404).json({ message: 'Proficiency not found.' });
       return;
     }
+
+    await recordAudit(req, {
+      action: 'delete',
+      resourceType: 'Proficiency',
+      resourceId: String(deleted._id),
+      before: deleted,
+    });
 
     res.status(200).json({ message: 'Proficiency deleted successfully.' });
   } catch (error: any) {
