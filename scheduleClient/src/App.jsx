@@ -19,6 +19,7 @@ import Schedules from "./pages/Schedules/Schedules";
 import ChangePassword from "./pages/ChangePassword/ChangePassword";
 import MySchedule from "./pages/MySchedule/MySchedule";
 import WeeklyShiftBoard from "./pages/WeeklyShiftBoard/WeeklyShiftBoard";
+import Requests from "./pages/Requests/Requests";
 // create later
 // import MySchedule from "./pages/MySchedule/MySchedule";
 
@@ -84,6 +85,16 @@ function App() {
             </AuthGuard>
           }
         />
+        <Route
+          path="/requests"
+          element={
+            <AuthGuard>
+              <RoleGuard allow={MANAGER_ROLES}>
+                <Requests />
+              </RoleGuard>
+            </AuthGuard>
+          }
+        />  
         {/* --- worker pages --- */}
         <Route
           path="/my-shifts"

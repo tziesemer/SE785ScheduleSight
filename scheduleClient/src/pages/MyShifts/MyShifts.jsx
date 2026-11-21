@@ -14,6 +14,7 @@ import {
     TableContainer,
     TableHead,
     TableRow,
+    Tooltip,
     Typography,
 } from "@mui/material";
 
@@ -23,6 +24,8 @@ import useAuthStore from "../../store/authStore";
 import { getMyRequests, getMyUpcomingShifts } from "../../services/requestService";
 import TimeOffDialog from "./TimeOffDialog";
 import SwapDialog from "./SwapDialog";
+import IncomingTradeOffers from "./IncomingTradeOffers";
+import { idOf } from "../../utils/requestDetails";
 import { formatShiftWhen } from "./shiftFormat";
 
 const STATUS_CHIP = {
@@ -40,8 +43,6 @@ const STATUS_CHIP = {
 };
 
 const OPEN_STATUSES = ["peer_pending", "pending"];
-
-const idOf = (value) => String(value?._id ?? value ?? "");
 
 function MyShifts() {
     const account = useAuthStore((state) => state.account);
@@ -99,6 +100,11 @@ function MyShifts() {
         setTimeOffShift(null);
         setToast("Drop request sent to your manager.");
         reload();
+    }
+
+    function handleTradeResponded(message) {
+      setToast(message);
+      reload();
     }
 
     function handleSwapSaved() {
@@ -164,6 +170,10 @@ function MyShifts() {
           )}
 
           {!loading && !error && (
+            <IncomingTradeOffers requests={requests} profileId={profileId} onResponded={handleTradeResponded}/>
+          )}
+
+          {!loading && !error && (
             <TableContainer component={Paper} sx={{ p: 2.5 }}>
               <Table>
                 <TableHead>
@@ -211,14 +221,9 @@ function MyShifts() {
 
                         <TableCell align="right">
                           {chip && (
-                            <Chip
-                              label={chip.label}
-                              color={chip.color}
-                              size="small"
-                              sx={{
-                                mr: canRequest ? 1 : 0,
-                              }}
-                            />
+                            <Tooltip title={request?.managerNotes || ""}>
+                              <Chip label={chip.label} color={chip.color} size="small" sx={{ mr: canRequest ? 1 : 0}}/>
+                            </Tooltip>
                           )}
 
                           {canRequest && (
