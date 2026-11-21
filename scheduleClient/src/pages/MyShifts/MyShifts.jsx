@@ -49,7 +49,6 @@ function MyShifts() {
     const firstName = account?.profile?.name?.split(" ")[0];
 
     const [schedule, setSchedule] = useState(null);
-    const [shifts, setShifts] = useState([]);
     const [requests, setRequests] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
@@ -75,7 +74,6 @@ function MyShifts() {
                     getMyRequests(),
                 ]);
                 setSchedule(shiftData);
-                setShifts(shiftData.shifts || []);
                 setRequests(requestData);
             } catch (err) {
                 setError(err.response?.data?.message ?? "Couldn't load your shifts.");
@@ -205,21 +203,7 @@ function MyShifts() {
 
                         <TableCell>{assignment.shiftName}</TableCell>
 
-                        <TableCell>
-                          {new Date(assignment.startsAt).toLocaleDateString()}{" "}
-                          {new Date(assignment.startsAt).toLocaleTimeString(
-                            [],
-                            {
-                              hour: "2-digit",
-                              minute: "2-digit",
-                            },
-                          )}
-                          {" - "}
-                          {new Date(assignment.endsAt).toLocaleTimeString([], {
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          })}
-                        </TableCell>
+                        <TableCell>{formatShiftWhen(assignment)}</TableCell>
 
                         <TableCell>
                           {(assignment.scheduledMinutes / 60).toFixed(1)}
@@ -272,6 +256,7 @@ function MyShifts() {
         <SwapDialog
           key={swapAssignment?.assignmentId ?? "closed"}
           assignment={swapAssignment}
+          myAssignments={schedule?.assignments ?? []}
           onClose={() => setSwapAssignment(null)}
           onSaved={handleSwapSaved}
         />

@@ -24,58 +24,68 @@ import {
     submitSwapRequest,
 } from "../../services/requestService";
 import { formatShiftWhen } from "./shiftFormat";
+import { getTradableShifts } from "./tradeEligibility";
 
 const MAX_REASON_LENGTH = 300;
 
-function SwapDialog({ assignment, onClose, onSaved }) {
+function SwapDialog({ assignment, myAssignments, onClose, onSaved }) {
     const open = assignment !== null;
 
-    // Step 1: coworkers
-    const [peers, setPeers] = useState([]);
+    // Step 1: coworkers who have at least one shift I'm allowed to take.
+    const [options, setOptions] = useState([]);
+    const [loadingOptions, setLoadingOptions] = useState(false);
     const [peerId, setPeerId] = useState("");
 
-    // Step 2: chosen coworker's upcoming assignments
-    const [peerAssignments, setPeerAssignments] = useState([]);
+    // Step 2: which of their shifts I want
     const [targetAssignmentId, setTargetAssignmentId] = useState("");
-    const [loadingPeerShifts, setLoadingPeerShifts] = useState(false);
 
     // Step 3: reason + submit
     const [reason, setReason] = useState("");
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState(null);
 
-    // load coworker list
+    // load ALL coworkers' schedules
     useEffect(() => {
         if (!open) return;
-        getEligiblePeers().then(setPeers).catch((err) => setError(err.response?.data?.message ?? "Couldn't load coworkers."));
-    }, [open]);
 
-    // load chosen coworker's schedule whenever peerId changes
-    useEffect(() => {
-        if (!peerId) return;
-
-        async function loadPeerShifts() {
-            setLoadingPeerShifts(true);
-            setTargetAssignmentId("");
+        async function loadOptions() {
+            setLoadingOptions(true);
+            setError(null);
 
             try {
+                const peers = await getEligiblePeers();
+
                 const start = new Date().toISOString();
                 const end = new Date(Date.now() + 30 * 864e5).toISOString();
 
-                // same endpoint as my shifts but with peer's id
-                const data = await getMyUpcomingShifts(peerId, start, end);
+                const results = await Promise.all(peers.map(async (peer) => {
+                    try {
+                        const data = await getMyUpcomingShifts(peer._id, start, end);
+                        const tradableShifts = getTradableShifts(data.assignments || [], myAssignments, assignment);
+                        return { peer, tradableShifts };
+                    } catch {
+                        return { peer, tradableShifts: [] };
+                    }
+                }),);
 
-                // only offer shifts manager has published
-                const tradable = (data.assignments || []).filter((a) => a.shiftStatus === "published",);
-                setPeerAssignments(tradable);
+                setOptions(results.filter((option) => option.tradableShifts.length > 0));
             } catch (err) {
-                setError(err.response?.data?.message ?? "Couldn't load that coworker's shifts.");
+                setError(err.response?.data?.message ?? "Couldn't load coworkers.");
             } finally {
-                setLoadingPeerShifts(false);
+                setLoadingOptions(false);
             }
         }
-        loadPeerShifts();
-    }, [peerId]);
+        loadOptions();
+    }, [open, assignment, myAssignments]);
+
+    // chosen coworker's tradable shifts.
+
+    const peerAssignments = options.find((o) => o.peer._id === peerId)?.tradableShifts ?? [];
+
+    function handlePeerChange(e) {
+        setPeerId(e.target.value);
+        setTargetAssignmentId("");
+    }
 
     async function handleSubmit() {
         setError(null);
@@ -124,23 +134,25 @@ function SwapDialog({ assignment, onClose, onSaved }) {
                 {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
 
                 {/* Step 1: pick a coworker */}
-                <TextField select label="Trade with" value={peerId} onChange={(e) => setPeerId(e.target.value)} fullWidth sx={{ mb: 2 }}>
-                    {peers.map((peer) => (
-                        <MenuItem key={peer._id} value={peer._id}>
-                            {peer.name} ({peer.userID})
-                        </MenuItem>
-                    ))}
-                </TextField>
+                {loadingOptions && <CircularProgress size={24} sx={{ mb: 2 }} />}
 
-                {/* Step 2: pick one of their shifts */}
-                {loadingPeerShifts && <CircularProgress size={24} />}
-
-                {peerId && !loadingPeerShifts && peerAssignments.length === 0 && (
+                {!loadingOptions && options.length === 0 && (
                     <Typography color="textSecondary" sx={{ mb: 2 }}>
-                        This coworker has no upcoming shifts to trade for.
+                        None of your coworkers have shifts you can trade for right now.
                     </Typography>
                 )}
 
+                {!loadingOptions && options.length > 0 && (
+                    <TextField select label="Trade with" value={peerId} onChange={handlePeerChange} fullWidth sx={{ mb: 2 }}>
+                        {options.map(({ peer, tradableShifts }) => (
+                            <MenuItem key={peer._id} value={peer._id}>
+                                {peer.name} ({peer.userID}) - {tradableShifts.length} tradable {tradableShifts.length === 1 ? "shift" : "shifts"}
+                            </MenuItem>
+                        ))}
+                    </TextField>
+                )}
+
+                {/* Step 2: pick one of their shifts */}
                 {peerAssignments.length > 0 && (
                     <>
                         <Typography variant="subtitle2" sx={{ mb: 1 }}>Take one of their shifts:</Typography>
