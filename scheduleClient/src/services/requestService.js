@@ -1,79 +1,69 @@
 import api from "./api";
 
-const USE_MOCK = true;
+const BASE = "/api/schedule-requests";
 
-// FAKE DATA
-
-function isoAt(daysFromNow, hour) {
-    const d = new Date();
-    d.setDate(d.getDate() + daysFromNow);
-    d.setHours(hour, 0, 0, 0);
-    return d.toISOString();
-}
-
-const mockShifts = [
-  { _id: "mock-shift-1", name: "Day Shift A", startsAt: isoAt(1, 8),  endsAt: isoAt(1, 16), workstationName: "Front Desk" },
-  { _id: "mock-shift-2", name: "Evening B",   startsAt: isoAt(3, 16), endsAt: isoAt(3, 22), workstationName: "Packing" },
-  { _id: "mock-shift-3", name: "Day Shift A", startsAt: isoAt(6, 8),  endsAt: isoAt(6, 16), workstationName: "Front Desk" },
-];
-
-const mockRequests = [];
-
-const wait = (ms = 400) => new Promise((resolve) => setTimeout(resolve, ms));
-
-function fakeHttpError(status, message) {
-    const err = new Error(message);
-    err.response = { status, data: { message } };
-    return err;
-}
 
 // SHIFTS
 export const getMyUpcomingShifts = async (workerId, start, end) => {
-  const response = await api.get(`/api/shifts/worker/${workerId}`, {
-    params: {
-      start,
-      end,
-    },
-  });
-  return response.data;
-};
+    const response = await api.get(`/api/shifts/worker/${workerId}`, {
+        params: { start, end },
+    });
+    return response.data;
+}
 
-// REQUESTS
-
-// GET /api/requests?mine=true -> { count, requests: [...] }
+// WORKER: requests I've sent or received
 export async function getMyRequests() {
-    if (USE_MOCK) {
-        await wait(200);
-        return [...mockRequests];
-    }
-    const response = await api.get("/api/requests", { params: { mine: true } });
+    const response = await api.get(BASE);
     return response.data.requests;
 }
 
-// POST /api/requests/time-off { shiftId, reason } -> 201 { message, request }
-export async function submitTimeOffRequest({ shiftId, reason }) {
-    if (USE_MOCK) {
-        await wait();
-        
-        const duplicate = mockRequests.find(
-            (r) => r.shiftId === shiftId && r.status === "pending"
-        );
-        if (duplicate) {
-            throw fakeHttpError(409, "You already have a pending request for this shift.");
-        }
+// WORKER: time off / drop a shift
+export async function submitTimeOffRequest({ shiftId, requirementId, assignmentId, reason }) {
+    const response = await api.post(`${BASE}/time-off`, {
+        shiftId, affectedAssignmentIds: [{ requirementId, assignmentId }], reason,
+    });
+    return response.data.request;
+}
 
-        const request = {
-            _id: `mock-req-${mockRequests.length + 1}`,
-            requestType: "time_off",
-            shiftId,
-            reason,
-            status: "pending",
-            submissionAt: new Date().toISOString(),
-        };
-        mockRequests.push(request);
-        return request;
-    }
+// WORKER: trading (swap) a shift
+// GET eligible peers
+export async function getEligiblePeers() {
+    const response = await api.get(`${BASE}/eligible-peers`);
+    return response.data.peers;
+}
 
-    const response = await api.post("/api/requests/time-off", { shiftId, reason });
+// POST swap
+export async function submitSwapRequest({ targetWorkerId, requesterAssignment, targetAssignment, reason }) {
+    const response = await api.post(`${BASE}/swap`, {
+        targetWorkerId,
+        requesterAssignment,
+        targetAssignment,
+        reason,
+    });
+    return response.data.request;
+}
+
+// PATCH peer action
+export async function respondToSwap(requestId, action) {
+    const response = await api.patch(`${BASE}/${requestId}/peer-action`, {
+        action,
+    });
+    return response.data.request;
+}
+
+// MANAGER: review queue
+// GET pending requests (different from WORKER: GET my requests)
+export async function getRequests({ status, type } = {}) {
+    const response = await api.get(BASE, {
+        params: { status, type },
+    });
+    return response.data.requests;
+}
+
+// PATCH review
+export async function reviewRequest(requestId, decision, rejectionReason) {
+    const response = await api.patch(`${BASE}/${requestId}/review`, {
+        decision, rejectionReason,
+    });
     return response.data.request;
 }

@@ -14,6 +14,7 @@ import {
     TableContainer,
     TableHead,
     TableRow,
+    Tooltip,
     Typography,
 } from "@mui/material";
 
@@ -22,13 +23,26 @@ import AppButton from "../../components/common/AppButton";
 import useAuthStore from "../../store/authStore";
 import { getMyRequests, getMyUpcomingShifts } from "../../services/requestService";
 import TimeOffDialog from "./TimeOffDialog";
+import SwapDialog from "./SwapDialog";
+import IncomingTradeOffers from "./IncomingTradeOffers";
+import { idOf } from "../../utils/requestDetails";
 import { formatShiftWhen } from "./shiftFormat";
 
 const STATUS_CHIP = {
-    pending: { label: "Time off pending", color: "warning" },
-    approved: { label: "Time off approved", color: "success" },
-    rejected: { label: "Time off declined", color: "error" },
+    time_off: {
+        pending: { label: "Drop pending", color: "warning" },
+        approved: { label: "Drop approved", color: "success" },
+        rejected: { label: "Drop declined", color: "error" },
+    },
+    swap: {
+        peer_pending: { label: "Waiting on coworker", color: "info" },
+        pending: { label: "Trade awaiting manager", color: "warning" },
+        approved: { label: "Traded", color: "success" },
+        rejected: { label: "Trade declined", color: "error" },
+    },
 };
+
+const OPEN_STATUSES = ["peer_pending", "pending"];
 
 function MyShifts() {
     const account = useAuthStore((state) => state.account);
@@ -36,13 +50,13 @@ function MyShifts() {
     const firstName = account?.profile?.name?.split(" ")[0];
 
     const [schedule, setSchedule] = useState(null);
-    const [shifts, setShifts] = useState([]);
     const [requests, setRequests] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
 
-    // The shift whose dialog is open (null means no dialog is open)
+    // The assignment whose dialog is open (null means no dialog is open)
     const [timeOffShift, setTimeOffShift] = useState(null);
+    const [swapAssignment, setSwapAssignment] = useState(null);
     const [toast, setToast] = useState(null);
 
     const [reloadKey, setReloadKey] = useState(0);
@@ -61,7 +75,6 @@ function MyShifts() {
                     getMyRequests(),
                 ]);
                 setSchedule(shiftData);
-                setShifts(shiftData.shifts || []);
                 setRequests(requestData);
             } catch (err) {
                 setError(err.response?.data?.message ?? "Couldn't load your shifts.");
@@ -72,14 +85,31 @@ function MyShifts() {
         load();
     }, [profileId, reloadKey]);
 
-    // Returns the newest time-off request for a shfit, if there is one
-    function requestFor(shiftId) {
-        return requests.filter((r) => r.requestType === "time_off" && r.shiftId === shiftId).at(-1);
+    // Returns the newest request that involves this assignment
+    function requestFor(assignmentId) {
+        return requests.find(
+            (r) =>
+                r.status !== "cancelled" &&
+                r.affectedAssignmentIds?.some(
+                    (a) => idOf(a.assignmentId) === assignmentId || idOf(a.targetAssignmentId) === assignmentId,
+                ),
+        );
     }
 
-    function handleSaved() {
+    function handleTimeOffSaved() {
         setTimeOffShift(null);
-        setToast("Time-off request sent to your manager.");
+        setToast("Drop request sent to your manager.");
+        reload();
+    }
+
+    function handleTradeResponded(message) {
+      setToast(message);
+      reload();
+    }
+
+    function handleSwapSaved() {
+        setSwapAssignment(null);
+        setToast("Trade offer sent. Waiting for your coworker to accept.");
         reload();
     }
 
@@ -140,6 +170,10 @@ function MyShifts() {
           )}
 
           {!loading && !error && (
+            <IncomingTradeOffers requests={requests} profileId={profileId} onResponded={handleTradeResponded}/>
+          )}
+
+          {!loading && !error && (
             <TableContainer component={Paper} sx={{ p: 2.5 }}>
               <Table>
                 <TableHead>
@@ -162,10 +196,16 @@ function MyShifts() {
                   )}
 
                   {schedule?.assignments?.map((assignment) => {
-                    const request = requestFor(assignment.shiftId);
-                    const chip = request && STATUS_CHIP[request.status];
-                    const canRequest =
-                      !request || request.status === "rejected";
+                    const request = requestFor(assignment.assignmentId);
+                    let chip = request && STATUS_CHIP[request.requestType]?.[request.status];
+
+                    // If a coworker offered ME a trade for this shift, say so instead
+                    if (request?.status === "peer_pending" && idOf(request.targetWorkerId) === idOf(profileId)) {
+                      chip = { label: "Trade offer received", color: "info" };
+                    }
+
+                    // Only one open request per shift at a time
+                    const canRequest = !request || !OPEN_STATUSES.includes(request.status);
 
                     return (
                       <TableRow key={assignment.assignmentId}>
@@ -173,21 +213,7 @@ function MyShifts() {
 
                         <TableCell>{assignment.shiftName}</TableCell>
 
-                        <TableCell>
-                          {new Date(assignment.startsAt).toLocaleDateString()}{" "}
-                          {new Date(assignment.startsAt).toLocaleTimeString(
-                            [],
-                            {
-                              hour: "2-digit",
-                              minute: "2-digit",
-                            },
-                          )}
-                          {" - "}
-                          {new Date(assignment.endsAt).toLocaleTimeString([], {
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          })}
-                        </TableCell>
+                        <TableCell>{formatShiftWhen(assignment)}</TableCell>
 
                         <TableCell>
                           {(assignment.scheduledMinutes / 60).toFixed(1)}
@@ -195,22 +221,25 @@ function MyShifts() {
 
                         <TableCell align="right">
                           {chip && (
-                            <Chip
-                              label={chip.label}
-                              color={chip.color}
-                              size="small"
-                              sx={{
-                                mr: canRequest ? 1 : 0,
-                              }}
-                            />
+                            <Tooltip title={request?.managerNotes || ""}>
+                              <Chip label={chip.label} color={chip.color} size="small" sx={{ mr: canRequest ? 1 : 0}}/>
+                            </Tooltip>
                           )}
 
                           {canRequest && (
-                            <AppButton
-                              onClick={() => setTimeOffShift(assignment)}
-                            >
-                              Request Time Off
-                            </AppButton>
+                            <>
+                              <AppButton
+                                onClick={() => setSwapAssignment(assignment)}
+                                sx={{ mr: 1 }}
+                              >
+                                Trade
+                              </AppButton>
+                              <AppButton
+                                onClick={() => setTimeOffShift(assignment)}
+                              >
+                                Drop / Time Off
+                              </AppButton>
+                            </>
                           )}
                         </TableCell>
                       </TableRow>
@@ -223,10 +252,18 @@ function MyShifts() {
         </Box>
 
         <TimeOffDialog
-          key={timeOffShift?._id ?? "closed"}
-          shift={timeOffShift}
+          key={timeOffShift?.assignmentId ?? "closed"}
+          assignment={timeOffShift}
           onClose={() => setTimeOffShift(null)}
-          onSaved={handleSaved}
+          onSaved={handleTimeOffSaved}
+        />
+
+        <SwapDialog
+          key={swapAssignment?.assignmentId ?? "closed"}
+          assignment={swapAssignment}
+          myAssignments={schedule?.assignments ?? []}
+          onClose={() => setSwapAssignment(null)}
+          onSaved={handleSwapSaved}
         />
 
         <Snackbar

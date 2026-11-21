@@ -1,6 +1,7 @@
-// "Request Time Off" pop-up for one shift
+// "Drop / Time Off" pop-up for one assignment.
+// Approval removes the worker from the shift and opens the slot, so this doubles as "drop shift".
 
-import { use, useState } from "react";
+import { useState } from "react";
 import {
     Alert,
     Button,
@@ -18,7 +19,9 @@ import { formatShiftWhen } from "./shiftFormat";
 
 const MAX_REASON_LENGTH = 300;
 
-function TimeOffDialog({ shift, onClose, onSaved }) {
+// `assignment` is one item from the schedule's `assignments` array
+// (shiftId, shiftName, requirementId, assignmentId, startsAt, endsAt, workstationName...)
+function TimeOffDialog({ assignment, onClose, onSaved }) {
     const [reason, setReason] = useState("");
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState(null);
@@ -28,7 +31,9 @@ function TimeOffDialog({ shift, onClose, onSaved }) {
         setSaving(true);
         try {
             await submitTimeOffRequest({
-                shiftId: shift._id,
+                shiftId: assignment.shiftId,
+                requirementId: assignment.requirementId,
+                assignmentId: assignment.assignmentId,
                 reason: reason.trim(),
             });
             onSaved();
@@ -40,14 +45,14 @@ function TimeOffDialog({ shift, onClose, onSaved }) {
     }
 
     return (
-        <Dialog open={shift !== null} onClose={saving ? undefined : onClose} fullWidth maxWidth="sm">
-            <DialogTitle>Request time off</DialogTitle>
+        <Dialog open={assignment !== null} onClose={saving ? undefined : onClose} fullWidth maxWidth="sm">
+            <DialogTitle>Drop shift / request time off</DialogTitle>
 
             <DialogContent>
-                {shift && (
-                    <Typography sx={{ mb: 2}}>
-                        <strong>{shift.name}</strong> · {formatShiftWhen(shift)}
-                        {shift.workstationName && <>  · {shift.workstationName}</>}
+                {assignment && (
+                    <Typography sx={{ mb: 2 }}>
+                        <strong>{assignment.shiftName}</strong> · {formatShiftWhen(assignment)}
+                        {assignment.workstationName && <> · {assignment.workstationName}</>}
                     </Typography>
                 )}
 

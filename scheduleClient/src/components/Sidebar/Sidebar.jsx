@@ -9,6 +9,7 @@ const MANAGER_MENU = [
   { title: "Workers", path: "/workers" },
   { title: "Schedules", path: "/schedules" },
   { title: "Workstations", path: "/workstations" },
+  { title: "Requests", path: "/requests" },
   {
     title: "Daily Schedule",
     path: "/daily-schedule",
