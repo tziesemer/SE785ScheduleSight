@@ -78,3 +78,40 @@
 
     cursor: pointer;
 }
+.notification-btn {
+    width: 100%;
+
+    display: flex;
+
+    justify-content: space-between;
+
+    align-items: center;
+
+    border: none;
+
+    background: transparent;
+
+    color: white;
+
+    cursor: pointer;
+
+    font-size: 15px;
+
+    margin-bottom: 18px;
+
+    padding: 10px 4px;
+}
+
+.notification-badge {
+    background: #ef4444;
+
+    color: white;
+
+    padding: 2px 8px;
+
+    border-radius: 999px;
+
+    font-size: 12px;
+
+    font-weight: 700;
+}
