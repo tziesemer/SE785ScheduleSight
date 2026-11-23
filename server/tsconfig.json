@@ -1,15 +1,17 @@
 {
   "compilerOptions": {
     "target": "ES2022",
-    "module": "CommonJS",
-    "moduleResolution": "node",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "lib": ["ES2022"],
+    "rootDir": "./src",
+    "outDir": "./dist",
+    "typeRoots": ["./node_modules/@types", "./src/types"],
     "strict": true,
-    "skipLibCheck": true,
-    "resolveJsonModule": true,
     "esModuleInterop": true,
-    "outDir": "dist",
-    "rootDir": "src"
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true
   },
-  "include": ["src", "src/Seed.ts", "Seed.js"],
+  "include": ["src/**/*"],
   "exclude": ["node_modules", "dist"]
 }

@@ -1,19 +1,15 @@
-// models/profiles.ts
-import mongoose, { Schema, Document } from 'mongoose';
+/**
+ * @fileoverview Controller managing user profiles for Managers, Workers, and Admins.
+ * @module models/Profiles.ts
+ * @author Thomas Z McMahon <tz19453n@pace.edu>
+ * @version 0.4
+ */
 
-// Subdocument interface for Proficiency and Accommodation
-export interface ISubItem {
-  id: string;
-  name: string;
-}
 
-const SubItemSchema = new Schema<ISubItem>(
-  {
-    id: { type: String, required: true },
-    name: { type: String, required: true, trim: true }
-  },
-  { _id: false }
-);
+
+import mongoose, { Schema, Document, Types } from 'mongoose';
+import { IProficiency } from './Proficiency';
+
 
 // 1. Create a Base Schema for shared fields
 const BaseProfileSchema = new Schema(
@@ -58,7 +54,7 @@ ManagerSchema.add(BaseProfileSchema);
 export const Manager = mongoose.model<IManager>('Manager', ManagerSchema);
 
 // ==========================================
-// 2. Worker Profile
+// Worker Profile
 // ==========================================
 export interface IWorker extends Document {
   userID: string;
@@ -69,8 +65,9 @@ export interface IWorker extends Document {
   weeklyMaxHours: number;
   currentScheduledHours: number;
   workedHours: number;
-  Proficiency: ISubItem;
-  Accommodation: ISubItem;
+  proficiencies: Types.ObjectId[] | IProficiency[];
+  accommodations: string[];
+  isActive: boolean; // <-- Added for shift validation
   createdAt: Date;
   updatedAt: Date;
 }
@@ -104,17 +101,25 @@ const WorkerSchema = new Schema<IWorker>(
       default: 0,
       min: [0, 'Worked hours cannot be negative']
     },
-    Proficiency: {
-      type: SubItemSchema,
-      required: [true, 'Proficiency object is required']
+    proficiencies: [
+      {
+        type: Schema.Types.ObjectId,
+        ref: 'Proficiency'
+      }
+    ],
+    accommodations: {
+      type: [{ type: String, trim: true }],
+      default: []
     },
-    Accommodation: {
-      type: SubItemSchema,
-      required: [true, 'Accommodation object is required']
+    isActive: {
+      type: Boolean,
+      default: true,
+      index: true // <-- Indexed for fast scheduler queries
     }
   },
   { timestamps: true }
 );
+
 WorkerSchema.add(BaseProfileSchema);
 
 export const Worker = mongoose.model<IWorker>('Worker', WorkerSchema);

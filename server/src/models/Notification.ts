@@ -1,71 +1,77 @@
-import mongoose, { Schema, Document, Types } from 'mongoose';
+// models/Notification.ts
+import { Schema, model, Document } from 'mongoose';
 
-export type NotificationType = 'system' | 'shift_trade' | 'schedule_update' | 'alert';
-export type NotificationTarget = 'individual' | 'group' | 'all';
+export type ProfileRoleModel = 'Manager' | 'Worker' | 'Admin';
+
+export type NotificationType = 
+  | 'SWAP_RECEIVED'
+  | 'SWAP_DECLINED_BY_PEER'
+  | 'SWAP_PENDING_MANAGER'
+  | 'TIME_OFF_REQUESTED'
+  | 'REQUEST_APPROVED'
+  | 'REQUEST_REJECTED'
+  | 'SCHEDULE_PUBLISHED'
+  | 'SHIFT_UPDATED';
 
 export interface INotification extends Document {
-  notificationID?: string;
+  recipientID: string;
+  recipientModel: ProfileRoleModel;
+  actorID?: string;
+  actorModel?: ProfileRoleModel;
+  type: NotificationType;
+  title: string;
   message: string;
-  type: NotificationType | string;
-  
-  // Scoping target:
-  targetType: NotificationTarget; // 'all' = everyone, 'individual' or 'group' = targeted
-  recipients: Types.ObjectId[];   // List of Account ObjectIds (empty if targetType === 'all')
-
-  // Per-user read tracking:
-  readBy: Types.ObjectId[];       // Account ObjectIds that have marked this read
-
+  isRead: boolean;
+  actionHandled: boolean;
+  targetRef?: {
+    modelType: 'ScheduleRequest' | 'Shift';
+    id: Schema.Types.ObjectId | string;
+  };
+  metadata?: Record<string, any>;
   createdAt: Date;
   updatedAt: Date;
 }
 
 const NotificationSchema = new Schema<INotification>(
   {
-    notificationID: {
-      type: String,
-      trim: true,
-      index: true
+    recipientID: { type: String, required: true, index: true },
+    recipientModel: { 
+      type: String, 
+      required: true, 
+      enum: ['Manager', 'Worker', 'Admin'] 
     },
-    message: {
-      type: String,
-      required: [true, 'Notification message is required'],
-      trim: true
+    actorID: { type: String },
+    actorModel: { 
+      type: String, 
+      enum: ['Manager', 'Worker', 'Admin'] 
     },
-    type: {
-      type: String,
-      required: true,
-      enum: ['system', 'shift_trade', 'schedule_update', 'alert'],
-      default: 'system'
+    type: { 
+      type: String, 
+      enum: [
+        'SWAP_RECEIVED',
+        'SWAP_DECLINED_BY_PEER',
+        'SWAP_PENDING_MANAGER',
+        'TIME_OFF_REQUESTED',
+        'REQUEST_APPROVED',
+        'REQUEST_REJECTED',
+        'SCHEDULE_PUBLISHED',
+        'SHIFT_UPDATED'
+      ],
+      required: true 
     },
-    targetType: {
-      type: String,
-      required: true,
-      enum: ['individual', 'group', 'all'],
-      default: 'individual',
-      index: true
+    title: { type: String, required: true },
+    message: { type: String, required: true },
+    isRead: { type: Boolean, default: false, index: true },
+    actionHandled: { type: Boolean, default: false },
+    targetRef: {
+      modelType: { type: String, enum: ['ScheduleRequest', 'Shift'] },
+      id: { type: Schema.Types.ObjectId }
     },
-    recipients: [
-      {
-        type: Schema.Types.ObjectId,
-        ref: 'Account',
-        index: true
-      }
-    ],
-    readBy: [
-      {
-        type: Schema.Types.ObjectId,
-        ref: 'Account',
-        index: true
-      }
-    ]
+    metadata: { type: Schema.Types.Mixed }
   },
-  {
-    timestamps: true // Automatically handles createdAt and updatedAt
-  }
+  { timestamps: true }
 );
 
-// Compound index to optimize the query for a user's notifications feed
-NotificationSchema.index({ targetType: 1, recipients: 1, createdAt: -1 });
+NotificationSchema.index({ recipientID: 1, isRead: 1, createdAt: -1 });
 
-export const Notification = mongoose.model<INotification>('Notification', NotificationSchema);
-export default Notification;
+export const Notification = model<INotification>('Notification', NotificationSchema);

@@ -1,3 +1,13 @@
+/**
+ * @fileoverview Model for managing account information and authentication.
+ * @module models/Account.ts
+ * @author Thomas Z McMahon <tz19453n@pace.edu>
+ * @version 0.3
+ */
+
+
+
+
 import mongoose, { Schema, Document, Types } from 'mongoose';
 
 export type AccountStatus = 'active' | 'inactive' | 'suspended' | 'pending';
@@ -9,6 +19,7 @@ export interface IAccount extends Document {
   accountStatus: AccountStatus | string;
   accountType: AccountType;
   profile: Types.ObjectId; // References the Manager, Worker, or Admin document
+  mustChangePassword: boolean; // Indicates if the user must change their password on next login
   lastLogin?: Date | null;
   createdAt: Date;
   updatedAt: Date;
@@ -47,6 +58,10 @@ const AccountSchema = new Schema<IAccount>(
     lastLogin: {
       type: Date,
       default: null
+    },
+    mustChangePassword: { 
+      type: Boolean, 
+      default: true 
     }
   },
   { timestamps: true }
@@ -54,3 +69,7 @@ const AccountSchema = new Schema<IAccount>(
 
 export const Account = mongoose.model<IAccount>('Account', AccountSchema);
 export default Account;
+
+if (!mongoose.models.User) {
+  mongoose.model('User', AccountSchema);
+}
