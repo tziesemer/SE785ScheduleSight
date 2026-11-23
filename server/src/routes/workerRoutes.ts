@@ -14,9 +14,10 @@ import {
   getWorkerById,
   updateWorker,
   updateWorkerProficiencies,
-  deleteWorker
+  deleteWorker,
+  updateWorkerWorkedHours
 } from '../controllers/workerController';
-import { protect } from '../middlewares/authMiddleware';
+import { managerOnly, protect } from '../middlewares/authMiddleware';
 
 const router = Router();
 
@@ -26,5 +27,6 @@ router.get('/:id', getWorkerById);
 router.put('/:id', protect, updateWorker);
 router.put('/:id/proficiencies', protect, updateWorkerProficiencies);
 router.delete('/:id', protect, deleteWorker);
+router.patch('/:id/worked-hours', protect, managerOnly, updateWorkerWorkedHours);
 
 export default router;

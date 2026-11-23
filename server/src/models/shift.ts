@@ -171,10 +171,10 @@ const shiftSchema = new Schema<IShift>(
 );
 
 shiftSchema.index({
-  siteId: 1,
+  'workstationAssignments.assignments.workerId': 1,
+  status: 1,
   startsAt: 1,
   endsAt: 1,
-  status: 1,
 });
 
 export const Shift = mongoose.model<IShift>('Shift', shiftSchema);

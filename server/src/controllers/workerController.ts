@@ -2,10 +2,8 @@
  * @fileoverview Controller for managing worker profiles and related operations.
  * @module controllers/workerController.ts
  * @author Thomas Z McMahon <tz19453n@pace.edu>
- * @version 0.3
+ * @version 0.5
  */
-
-
 
 import { Request, Response } from 'express';
 import mongoose, { ClientSession } from 'mongoose';
@@ -14,10 +12,15 @@ import crypto from 'crypto';
 import { Worker } from '../models/Profiles';
 import { Account } from '../models/Account';
 import { Proficiency } from '../models/Proficiency';
+import { Shift } from '../models/shift';
 import { getNextCustomId } from '../models/Counter';
 import { sendWorkerWelcomeEmail } from '../utils/emailService';
 import { discardAuditLogs, flushAuditLogs, recordAudit } from '../utils/auditTrail';
-
+import {
+  resolveFutureWeekWindow,
+  getClippedAssignmentMinutes,
+  getFutureScheduledHoursForWorker,
+} from '../utils/workedHours';
 
 // ---------------------------------------------------------------------------
 // HELPER: Resolve Proficiency IDs (Find existing or create new on the fly)
@@ -92,6 +95,73 @@ const resolveProficiencyIds = async (
 };
 
 // ---------------------------------------------------------------------------
+// HELPER: Batch-compute future scheduled minutes for a list of worker IDs
+// ---------------------------------------------------------------------------
+const getFutureScheduledMinutesMap = async (
+  workerIds: mongoose.Types.ObjectId[],
+  windowStart: Date,
+  windowEnd: Date
+): Promise<Map<string, number>> => {
+  const minutesMap = new Map<string, number>();
+  if (workerIds.length === 0 || windowEnd <= windowStart) return minutesMap;
+
+  const idSet = new Set(workerIds.map((id) => id.toString()));
+
+  const shifts = await Shift.find(
+    {
+      status: { $nin: ['cancelled', 'completed'] },
+      startsAt: { $lt: windowEnd },
+      endsAt: { $gt: windowStart },
+      'workstationAssignments.assignments': {
+        $elemMatch: {
+          workerId: { $in: workerIds },
+          status: { $nin: ['cancelled', 'completed', 'no_show'] },
+          endsAt: { $gt: windowStart },
+          startsAt: { $lt: windowEnd },
+        },
+      },
+    },
+    { workstationAssignments: 1 }
+  ).lean();
+
+  for (const shift of shifts) {
+    for (const req of shift.workstationAssignments || []) {
+      for (const assignment of req.assignments || []) {
+        const wId = assignment.workerId?.toString();
+        if (
+          wId &&
+          idSet.has(wId) &&
+          !['cancelled', 'completed', 'no_show'].includes(assignment.status)
+        ) {
+          const mins = getClippedAssignmentMinutes(assignment, windowStart, windowEnd);
+          minutesMap.set(wId, (minutesMap.get(wId) || 0) + mins);
+        }
+      }
+    }
+  }
+
+  return minutesMap;
+};
+
+// ---------------------------------------------------------------------------
+// HELPER: Attach computed future scheduled hours & remaining capacity to worker
+// ---------------------------------------------------------------------------
+const enrichWorkerWithHours = (workerObj: any, futureScheduledMinutes: number) => {
+  const futureScheduledHours = Number((futureScheduledMinutes / 60).toFixed(2));
+  const workedHours = Number(workerObj.workedHours ?? 0);
+  const weeklyMaxHours = Number(workerObj.weeklyMaxHours ?? 40);
+
+  return {
+    ...workerObj,
+    currentScheduledMinutes: futureScheduledMinutes,
+    currentScheduledHours: futureScheduledHours,
+    remainingWeeklyCapacity: Number(
+      Math.max(0, weeklyMaxHours - workedHours - futureScheduledHours).toFixed(2)
+    ),
+  };
+};
+
+// ---------------------------------------------------------------------------
 // 1. CREATE WORKER (Creates Worker Profile + Login Account)
 // ---------------------------------------------------------------------------
 export const createWorker = async (req: Request, res: Response): Promise<void> => {
@@ -103,7 +173,6 @@ export const createWorker = async (req: Request, res: Response): Promise<void> =
     const {
       name,
       email,
-      initialPassword,
       designation,
       weeklyMinHours = 0,
       weeklyMaxHours = 40,
@@ -116,8 +185,8 @@ export const createWorker = async (req: Request, res: Response): Promise<void> =
 
     // Validate only truly required scalar fields
     if (!name || !email || !username || !designation) {
-      res.status(400).json({ 
-        message: 'Missing required worker or account fields (name, email, username, designation).' 
+      res.status(400).json({
+        message: 'Missing required worker or account fields (name, email, username, designation).',
       });
       await session.abortTransaction();
       session.endSession();
@@ -153,7 +222,7 @@ export const createWorker = async (req: Request, res: Response): Promise<void> =
       ? accommodationsInput.map(String).map(s => s.trim()).filter(Boolean)
       : [];
 
-    // 4. Create Worker Profile (Make sure field names match your schema)
+    // 4. Create Worker Profile
     const [newWorker] = await Worker.create(
       [
         {
@@ -165,10 +234,10 @@ export const createWorker = async (req: Request, res: Response): Promise<void> =
           weeklyMaxHours,
           currentScheduledHours: 0,
           workedHours: 0,
-          proficiencies: resolvedProficiencyIds, // lowercase matches schema
-          accommodations: cleanAccommodations,    // lowercase matches schema
-          isActive: true
-        }
+          proficiencies: resolvedProficiencyIds,
+          accommodations: cleanAccommodations,
+          isActive: true,
+        },
       ],
       { session }
     );
@@ -183,8 +252,8 @@ export const createWorker = async (req: Request, res: Response): Promise<void> =
           accountStatus: 'active',
           accountType: 'Worker',
           profile: newWorker._id,
-          mustChangePassword: true
-        }
+          mustChangePassword: true,
+        },
       ],
       { session }
     );
@@ -209,22 +278,20 @@ export const createWorker = async (req: Request, res: Response): Promise<void> =
     session.endSession();
 
     // 6. Dispatch welcome email
-    let emailSent = false;
     try {
       await sendWorkerWelcomeEmail({
         toEmail: email.toLowerCase(),
         name,
         username: username.toLowerCase(),
-        tempPassword
+        tempPassword,
       });
-      emailSent = true;
     } catch (emailErr) {
       console.error('Failed to send welcome email to worker:', emailErr);
     }
 
     res.status(201).json({
       message: 'Worker and login account created successfully.',
-      worker: newWorker
+      worker: enrichWorkerWithHours(newWorker.toObject(), 0),
     });
   } catch (error: any) {
     await session.abortTransaction();
@@ -236,11 +303,21 @@ export const createWorker = async (req: Request, res: Response): Promise<void> =
 };
 
 // ---------------------------------------------------------------------------
-// 2. GET ALL WORKERS (With dynamic filtering & search)
+// 2. GET ALL WORKERS (With dynamic filtering, search, & future scheduled hours)
 // ---------------------------------------------------------------------------
 export const getWorkers = async (req: Request, res: Response): Promise<void> => {
   try {
-    const { designation, search, minHours, maxHours, all, page = 1, limit = 50 } = req.query;
+    const {
+      designation,
+      search,
+      minHours,
+      maxHours,
+      all,
+      start,
+      end,
+      page = 1,
+      limit = 50,
+    } = req.query;
 
     const showAll = all !== undefined && all !== 'false';
     const matchQuery: Record<string, any> = {};
@@ -271,43 +348,37 @@ export const getWorkers = async (req: Request, res: Response): Promise<void> => 
     const skip = (pageNum - 1) * limitNum;
 
     // Build the aggregation pipeline
-    const pipeline: any[] = [
-      { $match: matchQuery }
-    ];
+    const pipeline: any[] = [{ $match: matchQuery }];
 
     // If '?all' is omitted, join Account and filter out inactive accounts
     if (!showAll) {
       pipeline.push(
         {
           $lookup: {
-            from: 'accounts',         // Verify this matches your MongoDB accounts collection name
-            localField: '_id',        // Worker._id
-            foreignField: 'profile',  // Account.profile
-            as: 'accountData'
-          }
+            from: 'accounts',
+            localField: '_id',
+            foreignField: 'profile',
+            as: 'accountData',
+          },
         },
-        // Unwind (preserveNullAndEmptyArrays depends on whether workers without accounts are allowed)
         {
           $unwind: {
             path: '$accountData',
-            preserveNullAndEmptyArrays: false
-          }
+            preserveNullAndEmptyArrays: false,
+          },
         },
-        // Filter out inactive accounts
         {
           $match: {
-            'accountData.accountStatus': { $ne: 'inactive' }
-          }
+            'accountData.accountStatus': { $ne: 'inactive' },
+          },
         },
-        // Drop the temporary join field from output
         {
           $project: {
-            accountData: 0
-          }
+            accountData: 0,
+          },
         }
       );
     }
-
 
     // Join proficiencies collection so results return { _id, name } objects
     pipeline.push({
@@ -315,36 +386,43 @@ export const getWorkers = async (req: Request, res: Response): Promise<void> => 
         from: 'proficiencies',
         localField: 'proficiencies',
         foreignField: '_id',
-        as: 'proficiencies'
-      }
+        as: 'proficiencies',
+      },
     });
-
 
     // Use $facet to run pagination and total count in a single round-trip
     const [result] = await Worker.aggregate([
       ...pipeline,
       {
         $facet: {
-          workers: [
-            { $sort: { name: 1 } }, {$skip: skip },
-            { $limit: limitNum }
-          ],
-          totalCount: [
-            { $count: 'count' }
-          ]
-        }
-      }
+          workers: [{ $sort: { name: 1 } }, { $skip: skip }, { $limit: limitNum }],
+          totalCount: [{ $count: 'count' }],
+        },
+      },
     ]);
 
-    const workers = result.workers || [];
+    const rawWorkers = result.workers || [];
     const total = result.totalCount[0]?.count || 0;
+
+    // Batch-compute future scheduled minutes for the current page of workers
+    const { windowStart, windowEnd } = resolveFutureWeekWindow(start, end);
+    const workerIds = rawWorkers.map((w: any) => new mongoose.Types.ObjectId(w._id));
+    const minutesMap = await getFutureScheduledMinutesMap(workerIds, windowStart, windowEnd);
+
+    const workers = rawWorkers.map((w: any) =>
+      enrichWorkerWithHours(w, minutesMap.get(w._id.toString()) || 0)
+    );
 
     res.status(200).json({
       total,
       page: pageNum,
       totalPages: Math.ceil(total / limitNum),
       count: workers.length,
-      workers
+      scheduleWindow: {
+        start: windowStart.toISOString(),
+        end: windowEnd.toISOString(),
+      },
+      workers,
     });
   } catch (error: any) {
     console.error('Error fetching workers:', error);
@@ -353,11 +431,12 @@ export const getWorkers = async (req: Request, res: Response): Promise<void> => 
 };
 
 // ---------------------------------------------------------------------------
-// 3. GET SINGLE WORKER BY ID
+// 3. GET SINGLE WORKER BY ID (Includes future scheduled hours for timeframe)
 // ---------------------------------------------------------------------------
 export const getWorkerById = async (req: Request, res: Response): Promise<void> => {
   try {
     const { id } = req.params;
+    const { start, end } = req.query;
 
     // Supports querying by either Mongo _id or custom business userID
     const query = mongoose.Types.ObjectId.isValid(id) ? { _id: id } : { userID: id };
@@ -370,7 +449,20 @@ export const getWorkerById = async (req: Request, res: Response): Promise<void> 
       return;
     }
 
-    res.status(200).json({ worker });
+    const { windowStart, windowEnd } = resolveFutureWeekWindow(start, end);
+    const { futureScheduledMinutes } = await getFutureScheduledHoursForWorker(
+      worker._id as mongoose.Types.ObjectId,
+      windowStart,
+      windowEnd
+    );
+
+    res.status(200).json({
+      scheduleWindow: {
+        start: windowStart.toISOString(),
+        end: windowEnd.toISOString(),
+      },
+      worker: enrichWorkerWithHours(worker, futureScheduledMinutes),
+    });
   } catch (error) {
     res.status(500).json({ message: 'Failed to retrieve worker.' });
   }
@@ -390,7 +482,7 @@ export const updateWorker = async (req: Request, res: Response): Promise<void> =
       'weeklyMaxHours',
       'currentScheduledHours',
       'workedHours',
-      'accommodations'
+      'accommodations',
     ];
 
     // Filter out disallowed fields (like changing MongoDB _id)
@@ -440,9 +532,16 @@ export const updateWorker = async (req: Request, res: Response): Promise<void> =
       after: updatedWorker,
     });
 
+    const { windowStart, windowEnd } = resolveFutureWeekWindow(req.query.start, req.query.end);
+    const { futureScheduledMinutes } = await getFutureScheduledHoursForWorker(
+      updatedWorker._id as mongoose.Types.ObjectId,
+      windowStart,
+      windowEnd
+    );
+
     res.status(200).json({
       message: 'Worker updated successfully.',
-      worker: updatedWorker
+      worker: enrichWorkerWithHours(updatedWorker, futureScheduledMinutes),
     });
   } catch (error: any) {
     res.status(500).json({ message: error.message || 'Failed to update worker.' });
@@ -450,7 +549,75 @@ export const updateWorker = async (req: Request, res: Response): Promise<void> =
 };
 
 // ---------------------------------------------------------------------------
-// 5. UPDATE WORKER PROFICIENCIES
+// 5. UPDATE WORKER WORKED HOURS (Dedicated weekly worked-hours endpoint)
+// ---------------------------------------------------------------------------
+export const updateWorkerWorkedHours = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { id } = req.params;
+    const { workedHours, hours, mode = 'set' } = req.body;
+    const rawValue = workedHours !== undefined ? workedHours : hours;
+
+    if (typeof rawValue !== 'number' || Number.isNaN(rawValue)) {
+      res.status(400).json({ message: 'workedHours must be a valid number.' });
+      return;
+    }
+
+    if (!['set', 'increment'].includes(mode)) {
+      res.status(400).json({ message: 'mode must be "set" or "increment".' });
+      return;
+    }
+
+    const query = mongoose.Types.ObjectId.isValid(id) ? { _id: id } : { userID: id };
+    const existingWorker = await Worker.findOne(query);
+    if (!existingWorker) {
+      res.status(404).json({ message: 'Worker not found.' });
+      return;
+    }
+
+    const nextWorkedHours =
+      mode === 'increment'
+        ? Number(((existingWorker.workedHours || 0) + rawValue).toFixed(2))
+        : Number(rawValue.toFixed(2));
+
+    if (nextWorkedHours < 0) {
+      res.status(400).json({ message: 'workedHours cannot be negative.' });
+      return;
+    }
+
+    const before = existingWorker.toObject();
+    existingWorker.workedHours = nextWorkedHours;
+    await existingWorker.save();
+
+    const populatedWorker = await Worker.findById(existingWorker._id)
+      .populate('proficiencies', 'name')
+      .lean();
+
+    await recordAudit(req, {
+      action: 'update',
+      resourceType: 'Worker',
+      resourceId: String(existingWorker._id),
+      before,
+      after: populatedWorker,
+    });
+
+    const { windowStart, windowEnd } = resolveFutureWeekWindow(req.query.start, req.query.end);
+    const { futureScheduledMinutes } = await getFutureScheduledHoursForWorker(
+      existingWorker._id as mongoose.Types.ObjectId,
+      windowStart,
+      windowEnd
+    );
+
+    res.status(200).json({
+      message: 'Worker worked hours updated successfully.',
+      worker: enrichWorkerWithHours(populatedWorker, futureScheduledMinutes),
+    });
+  } catch (error: any) {
+    res.status(500).json({ message: error.message || 'Failed to update worked hours.' });
+  }
+};
+
+// ---------------------------------------------------------------------------
+// 6. UPDATE WORKER PROFICIENCIES
 // ---------------------------------------------------------------------------
 export const updateWorkerProficiencies = async (req: Request, res: Response): Promise<void> => {
   try {
@@ -528,7 +695,7 @@ export const updateWorkerProficiencies = async (req: Request, res: Response): Pr
 };
 
 // ---------------------------------------------------------------------------
-// 6. DEACTIVATE OR DELETE WORKER
+// 7. DEACTIVATE OR DELETE WORKER
 // ---------------------------------------------------------------------------
 export const deleteWorker = async (req: Request, res: Response): Promise<void> => {
   try {
