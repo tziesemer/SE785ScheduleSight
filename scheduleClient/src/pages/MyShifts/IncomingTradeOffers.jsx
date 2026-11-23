@@ -23,7 +23,7 @@ import { describeRequest, idOf, loadShiftsForRequests, workerName } from "../../
 
 function IncomingTradeOffers({ requests, profileId, onResponded }) {
     const offers = useMemo(() => requests.filter(
-        (r) => r.requestType === "swap" && r.status === "peer.pending" && idOf(r.targetWorkerId) === idOf(profileId),
+        (r) => r.requestType === "swap" && r.status === "peer_pending" && idOf(r.targetWorkerId) === idOf(profileId),
     ), [requests, profileId],);
 
     const [shiftsById, setShiftsById] = useState({});
