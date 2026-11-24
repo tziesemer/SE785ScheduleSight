@@ -2,16 +2,15 @@
  * @fileoverview Controller for managing shift schedules, workstation assignments, and worker assignments.
  * @module controllers/shiftController.ts
  * @author Thomas Z McMahon <tz19453n@pace.edu>
- * @version 0.3
+ * @version 0.4
  */
-
-
 
 import { Request, Response } from 'express';
 import mongoose from 'mongoose';
 import { Shift, IShift } from '../models/shift';
 import { recordAudit } from '../utils/auditTrail';
 import {
+  ShiftValidationError,
   isValidDateRange,
   getAssignmentMinutes,
   validateWorkstation,
@@ -24,33 +23,65 @@ interface AuthRequest extends Request {
   user?: any;
 }
 
+const isWorkerCaller = (req: AuthRequest): boolean => req.user?.accountType === 'Worker';
+
+const isPastShift = (shift: Pick<IShift, 'endsAt'>): boolean =>
+  new Date(shift.endsAt).getTime() <= Date.now();
+
+const handleControllerError = (res: Response, fallbackMessage: string, error: any): void => {
+  if (error instanceof ShiftValidationError) {
+    res.status(error.statusCode).json({ message: error.message });
+    return;
+  }
+  res.status(500).json({ message: fallbackMessage, error: error.message });
+};
+
 const populateShift = (query: any) => {
   return query
-    .populate('createdBy', 'username accountType') // Changed from 'name email'
-    .populate('updatedBy', 'username accountType') // Changed from 'name email'
-    .populate('workstationAssignments.workstationId', 'name requiredProficiencies')
+    .populate('createdBy', 'username accountType')
+    .populate('updatedBy', 'username accountType')
+    .populate('workstationAssignments.workstationId', 'name requiredProficiencies categoryTags')
     .populate('workstationAssignments.assignments.workerId', 'name email proficiencies');
 };
 
-export const getShiftById = async (req: Request, res: Response): Promise<void> => {
+export const getShiftById = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const shift = await populateShift(Shift.findById(req.params.shiftId));
     if (!shift) {
       res.status(404).json({ message: 'Shift not found.' });
       return;
     }
+
+    // Workers cannot view unpublished draft shifts (PUBLISH-1)
+    if (isWorkerCaller(req) && shift.status === 'draft') {
+      res.status(404).json({ message: 'Shift not found.' });
+      return;
+    }
+
     res.status(200).json(shift);
   } catch (error: any) {
     res.status(500).json({ message: 'Unable to retrieve shift.', error: error.message });
   }
 };
 
-export const listShifts = async (req: Request, res: Response): Promise<void> => {
+export const listShifts = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const { start, end, status, siteId } = req.query;
     const filter: Record<string, any> = { status: { $ne: 'cancelled' } };
 
-    if (status) filter.status = status;
+    // Workers only see published/active shifts; draft shifts remain hidden (PUBLISH-1)
+    if (isWorkerCaller(req)) {
+      if (status === 'draft') {
+        res.status(200).json([]);
+        return;
+      }
+      filter.status = status
+        ? status
+        : { $in: ['published', 'in_progress', 'completed'] };
+    } else if (status) {
+      filter.status = status;
+    }
+
     if (siteId) filter.siteId = siteId;
     if (start && end) {
       filter.startsAt = { $lt: new Date(String(end)) };
@@ -114,6 +145,12 @@ export const updateShift = async (req: AuthRequest, res: Response): Promise<void
       return;
     }
 
+    // Past-date shift edit lock (PUBLISH-5)
+    if (isPastShift(shift)) {
+      res.status(400).json({ message: 'Past shifts cannot be edited.' });
+      return;
+    }
+
     if (shift.status === 'published' && req.body.status === 'draft') {
       res.status(400).json({ message: 'A published shift cannot be changed back to draft.' });
       return;
@@ -162,6 +199,12 @@ export const addWorkstationRequirement = async (req: AuthRequest, res: Response)
       return;
     }
 
+    // Past-date shift edit lock (PUBLISH-5)
+    if (isPastShift(shift)) {
+      res.status(400).json({ message: 'Past shifts cannot be edited.' });
+      return;
+    }
+
     const before = shift.toObject();
     const { workstationId, requiredWorkers = 1, startsAt, endsAt } = req.body;
 
@@ -198,7 +241,7 @@ export const addWorkstationRequirement = async (req: AuthRequest, res: Response)
     const populatedShift = await populateShift(Shift.findById(shift._id));
     res.status(201).json(populatedShift);
   } catch (error: any) {
-    res.status(500).json({ message: 'Unable to add workstation requirement.', error: error.message });
+    handleControllerError(res, 'Unable to add workstation requirement.', error);
   }
 };
 
@@ -215,6 +258,12 @@ export const addWorkerAssignment = async (req: AuthRequest, res: Response): Prom
 
     if (['completed', 'cancelled'].includes(shift.status)) {
       res.status(400).json({ message: `Cannot modify a ${shift.status} shift.` });
+      return;
+    }
+
+    // Past-date shift edit lock (PUBLISH-5)
+    if (isPastShift(shift)) {
+      res.status(400).json({ message: 'Past shifts cannot be edited.' });
       return;
     }
 
@@ -309,7 +358,7 @@ export const addWorkerAssignment = async (req: AuthRequest, res: Response): Prom
     const populatedShift = await populateShift(Shift.findById(shift._id));
     res.status(201).json(populatedShift);
   } catch (error: any) {
-    res.status(500).json({ message: 'Unable to add worker assignment.', error: error.message });
+    handleControllerError(res, 'Unable to add worker assignment.', error);
   }
 };
 
@@ -326,6 +375,12 @@ export const updateWorkerAssignment = async (req: AuthRequest, res: Response): P
 
     if (['completed', 'cancelled'].includes(shift.status)) {
       res.status(400).json({ message: `Cannot modify a ${shift.status} shift.` });
+      return;
+    }
+
+    // Past-date shift edit lock (PUBLISH-5)
+    if (isPastShift(shift)) {
+      res.status(400).json({ message: 'Past shifts cannot be edited.' });
       return;
     }
 
@@ -438,7 +493,7 @@ export const updateWorkerAssignment = async (req: AuthRequest, res: Response): P
     const populatedShift = await populateShift(Shift.findById(shift._id));
     res.status(200).json(populatedShift);
   } catch (error: any) {
-    res.status(500).json({ message: 'Unable to update worker assignment.', error: error.message });
+    handleControllerError(res, 'Unable to update worker assignment.', error);
   }
 };
 
@@ -454,6 +509,12 @@ export const deleteWorkerAssignment = async (req: AuthRequest, res: Response): P
 
     if (['completed', 'cancelled'].includes(shift.status)) {
       res.status(400).json({ message: `Cannot modify a ${shift.status} shift.` });
+      return;
+    }
+
+    // Past-date shift edit lock (PUBLISH-5)
+    if (isPastShift(shift)) {
+      res.status(400).json({ message: 'Past shifts cannot be edited.' });
       return;
     }
 
@@ -500,6 +561,12 @@ export const publishShift = async (req: AuthRequest, res: Response): Promise<voi
       return;
     }
 
+    // Past-date shift edit lock (PUBLISH-5)
+    if (isPastShift(shift)) {
+      res.status(400).json({ message: 'Past shifts cannot be published or edited.' });
+      return;
+    }
+
     const before = shift.toObject();
     shift.status = 'published';
     shift.updatedBy = req.user?._id || req.user?.id;
@@ -519,7 +586,7 @@ export const publishShift = async (req: AuthRequest, res: Response): Promise<voi
   }
 };
 
-export const getWorkerSchedule = async (req: Request, res: Response): Promise<void> => {
+export const getWorkerSchedule = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const { workerId } = req.params;
     const { start, end } = req.query;
@@ -534,8 +601,13 @@ export const getWorkerSchedule = async (req: Request, res: Response): Promise<vo
       return;
     }
 
+    // Workers only see published/active shifts on their schedule (PUBLISH-1)
+    const statusFilter = isWorkerCaller(req)
+      ? { $in: ['published', 'in_progress', 'completed'] }
+      : { $nin: ['cancelled'] };
+
     const shifts = await Shift.find({
-      status: { $nin: ['cancelled'] },
+      status: statusFilter,
       startsAt: { $lt: new Date(String(end)) },
       endsAt: { $gt: new Date(String(start)) },
       'workstationAssignments.assignments': {
@@ -551,7 +623,6 @@ export const getWorkerSchedule = async (req: Request, res: Response): Promise<vo
     let grandTotalScheduledMinutes = 0;
     const allAssignments: any[] = [];
 
-    // Group items by shift so the UI can render full shift cards
     const scheduledShifts = shifts.map((shift: any) => {
       let shiftWorkerMinutes = 0;
       const workerAssignmentsOnShift: any[] = [];
@@ -609,11 +680,10 @@ export const getWorkerSchedule = async (req: Request, res: Response): Promise<vo
       range: { start, end },
       totalScheduledMinutes: grandTotalScheduledMinutes,
       totalScheduledHours: Number((grandTotalScheduledMinutes / 60).toFixed(2)),
-      shifts: scheduledShifts,       // Used by calendar and Time-Off/Swap modals
-      assignments: allAssignments,   // Backwards-compatible flat array
+      shifts: scheduledShifts,
+      assignments: allAssignments,
     });
   } catch (error: any) {
     res.status(500).json({ message: 'Unable to retrieve worker schedule.', error: error.message });
   }
 };
-

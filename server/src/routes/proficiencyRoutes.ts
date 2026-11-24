@@ -2,10 +2,8 @@
  * @fileoverview Routes for managing proficiency levels and skills.
  * @module routes/proficiencyRoutes.ts
  * @author Thomas Z McMahon <tz19453n@pace.edu>
- * @version 0.1
+ * @version 0.2
  */
-
-
 
 import { Router } from 'express';
 import {
@@ -13,16 +11,16 @@ import {
   getProficiencies,
   getProficiencyById,
   updateProficiency,
-  deleteProficiency
+  deleteProficiency,
 } from '../controllers/proficiencyController';
-import { protect } from '../middlewares/authMiddleware';
+import { managerOnly, protect } from '../middlewares/authMiddleware';
 
 const router = Router();
 
-router.post('/', protect, createProficiency);
-router.get('/', getProficiencies);
-router.get('/:id', getProficiencyById);
-router.put('/:id', protect, updateProficiency);
-router.delete('/:id', protect, deleteProficiency);
+router.post('/', protect, managerOnly, createProficiency);
+router.get('/', protect, getProficiencies);
+router.get('/:id', protect, getProficiencyById);
+router.put('/:id', protect, managerOnly, updateProficiency);
+router.delete('/:id', protect, managerOnly, deleteProficiency);
 
 export default router;

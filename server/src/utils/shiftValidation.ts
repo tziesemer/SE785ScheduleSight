@@ -3,6 +3,15 @@ import { Worker } from '../models/Profiles';
 import { Workstation } from '../models/Workstation';
 import { Shift, IWorkerAssignment } from '../models/shift';
 
+export class ShiftValidationError extends Error {
+  statusCode: number;
+  constructor(message: string, statusCode = 400) {
+    super(message);
+    this.name = 'ShiftValidationError';
+    this.statusCode = statusCode;
+  }
+}
+
 export const isValidDateRange = (startsAt: any, endsAt: any): boolean => {
   const start = new Date(startsAt);
   const end = new Date(endsAt);
@@ -19,6 +28,39 @@ export const getAssignmentMinutes = (
   const milliseconds = new Date(assignment.endsAt).getTime() - new Date(assignment.startsAt).getTime();
   const totalMinutes = milliseconds / (1000 * 60);
   return Math.max(0, totalMinutes - (assignment.breakMinutes || 0));
+};
+
+const normalizeTag = (value: string): string =>
+  value
+    .trim()
+    .toLowerCase()
+    .replace(/^(no|avoid|cannot|restricted from|allergic to)\s+/i, '');
+
+/**
+ * Non-overridable check comparing worker accommodations against workstation categoryTags (SHIFT-9).
+ */
+export const findAccommodationConflict = (worker: any, workstation: any): string | null => {
+  const accommodations: string[] = Array.isArray(worker?.accommodations) ? worker.accommodations : [];
+  const categoryTags: string[] = Array.isArray(workstation?.categoryTags) ? workstation.categoryTags : [];
+
+  if (accommodations.length === 0 || categoryTags.length === 0) return null;
+
+  const normalizedTags = new Map<string, string>();
+  for (const tag of categoryTags) {
+    if (typeof tag === 'string' && tag.trim()) {
+      normalizedTags.set(normalizeTag(tag), tag.trim());
+    }
+  }
+
+  for (const acc of accommodations) {
+    if (typeof acc !== 'string' || !acc.trim()) continue;
+    const matchedTag = normalizedTags.get(normalizeTag(acc));
+    if (matchedTag) {
+      return matchedTag;
+    }
+  }
+
+  return null;
 };
 
 export const workerMeetsWorkstationRequirements = (worker: any, workstation: any): boolean => {
@@ -57,9 +99,9 @@ export const workerMeetsWorkstationRequirements = (worker: any, workstation: any
 
 export const validateWorkstation = async (workstationId: string | mongoose.Types.ObjectId) => {
   const workstation = await Workstation.findById(workstationId);
-  if (!workstation) throw new Error('Workstation not found.');
+  if (!workstation) throw new ShiftValidationError('Workstation not found.', 404);
   if ((workstation as any).isActive === false) {
-    throw new Error('Workstation is inactive and cannot be scheduled.');
+    throw new ShiftValidationError('Workstation is inactive and cannot be scheduled.', 400);
   }
   return workstation;
 };
@@ -76,17 +118,29 @@ export const validateWorkerForWorkstation = async ({
     Workstation.findById(workstationId),
   ]);
 
-  if (!worker) throw new Error('Worker not found.');
+  if (!worker) throw new ShiftValidationError('Worker not found.', 404);
   if ((worker as any).isActive === false) {
-    throw new Error('Worker is inactive and cannot be assigned.');
+    throw new ShiftValidationError('Worker is inactive and cannot be assigned.', 400);
   }
-  if (!workstation) throw new Error('Workstation not found.');
+  if (!workstation) throw new ShiftValidationError('Workstation not found.', 404);
   if ((workstation as any).isActive === false) {
-    throw new Error('Workstation is inactive and cannot be scheduled.');
+    throw new ShiftValidationError('Workstation is inactive and cannot be scheduled.', 400);
+  }
+
+  // Non-overridable accommodation conflict check (SHIFT-9)
+  const conflictingTag = findAccommodationConflict(worker, workstation);
+  if (conflictingTag) {
+    throw new ShiftValidationError(
+      `Worker cannot be assigned to workstation "${workstation.name}" due to an accommodation restriction (${conflictingTag}). This conflict cannot be overridden.`,
+      409
+    );
   }
 
   if (!workerMeetsWorkstationRequirements(worker, workstation)) {
-    throw new Error('Worker does not meet the proficiency requirements for this workstation.');
+    throw new ShiftValidationError(
+      'Worker does not meet the proficiency requirements for this workstation.',
+      400
+    );
   }
 
   return { worker, workstation };
