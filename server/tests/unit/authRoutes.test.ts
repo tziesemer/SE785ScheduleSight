@@ -12,9 +12,9 @@ import mongoose from 'mongoose';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import express from 'express';
-import authRouter from '../src/routes/auth';
-import Account from '../src/models/Account';
-import * as auditTrail from '../src/utils/auditTrail';
+import authRouter from '../../src/routes/auth';
+import Account from '../../src/models/Account';
+import * as auditTrail from '../../src/utils/auditTrail';
 
 const invokeRoute = async (
   method: 'post',

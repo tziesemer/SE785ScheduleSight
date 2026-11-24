@@ -10,9 +10,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import mongoose from 'mongoose';
 import type { Request } from 'express';
-import { recordAudit, flushAuditLogs, discardAuditLogs } from '../src/utils/auditTrail';
-import { AuditLog } from '../src/models/AuditLog';
-import logger from '../src/utils/logger';
+import { recordAudit, flushAuditLogs, discardAuditLogs } from '../../src/utils/auditTrail';
+import { AuditLog } from '../../src/models/AuditLog';
+import logger from '../../src/utils/logger';
 
 describe('auditTrail utility', () => {
   beforeEach(() => {

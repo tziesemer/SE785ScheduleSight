@@ -17,18 +17,18 @@ import {
   updateWorkstation,
   deleteWorkstation,
   reorderWorkstations,
-} from '../src/controllers/workStationController';
+} from '../../src/controllers/workStationController';
 import {
   createProficiency,
   getProficiencies,
   getProficiencyById,
   updateProficiency,
   deleteProficiency,
-} from '../src/controllers/proficiencyController';
-import { Workstation } from '../src/models/Workstation';
-import { Proficiency } from '../src/models/Proficiency';
-import { Worker } from '../src/models/Profiles';
-import * as auditTrail from '../src/utils/auditTrail';
+} from '../../src/controllers/proficiencyController';
+import { Workstation } from '../../src/models/Workstation';
+import { Proficiency } from '../../src/models/Proficiency';
+import { Worker } from '../../src/models/Profiles';
+import * as auditTrail from '../../src/utils/auditTrail';
 
 const createMockRes = () => {
   const res: Partial<Response> = {};

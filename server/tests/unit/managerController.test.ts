@@ -12,7 +12,7 @@ import mongoose from 'mongoose';
 import bcrypt from 'bcrypt';
 import type { Request, Response } from 'express';
 
-vi.mock('../src/utils/emailService', () => ({
+vi.mock('../../src/utils/emailService', () => ({
   sendWorkerWelcomeEmail: vi.fn().mockResolvedValue(undefined),
 }));
 
@@ -22,11 +22,11 @@ import {
   getManagerById,
   updateManager,
   deleteManager,
-} from '../src/controllers/managerController';
-import { Manager } from '../src/models/Profiles';
-import { Account } from '../src/models/Account';
-import * as counterModel from '../src/models/Counter';
-import * as auditTrail from '../src/utils/auditTrail';
+} from '../../src/controllers/managerController';
+import { Manager } from '../../src/models/Profiles';
+import { Account } from '../../src/models/Account';
+import * as counterModel from '../../src/models/Counter';
+import * as auditTrail from '../../src/utils/auditTrail';
 
 const createMockRes = () => {
   const res: Partial<Response> = {};

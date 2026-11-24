@@ -10,7 +10,7 @@ import mongoose from 'mongoose';
 import bcrypt from 'bcrypt';
 import type { Request, Response } from 'express';
 
-vi.mock('../src/utils/emailService', () => ({
+vi.mock('../../src/utils/emailService', () => ({
   sendWorkerWelcomeEmail: vi.fn().mockResolvedValue(undefined),
 }));
 
@@ -22,13 +22,13 @@ import {
   updateWorkerWorkedHours,
   updateWorkerProficiencies,
   deleteWorker,
-} from '../src/controllers/workerController';
-import { Worker } from '../src/models/Profiles';
-import { Account } from '../src/models/Account';
-import { Proficiency } from '../src/models/Proficiency';
-import { Shift } from '../src/models/shift';
-import * as counterModel from '../src/models/Counter';
-import * as auditTrail from '../src/utils/auditTrail';
+} from '../../src/controllers/workerController';
+import { Worker } from '../../src/models/Profiles';
+import { Account } from '../../src/models/Account';
+import { Proficiency } from '../../src/models/Proficiency';
+import { Shift } from '../../src/models/shift';
+import * as counterModel from '../../src/models/Counter';
+import * as auditTrail from '../../src/utils/auditTrail';
 
 const createMockRes = () => {
   const res: Partial<Response> = {};

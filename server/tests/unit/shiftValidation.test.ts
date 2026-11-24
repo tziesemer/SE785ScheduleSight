@@ -18,10 +18,10 @@ import {
   workerHasConflictInOtherShift,
   validateWorkerForWorkstation,
   validateWorkstation,
-} from '../src/utils/shiftValidation';
-import { Shift } from '../src/models/shift';
-import Workstation from '../src/models/Workstation';
-import { Worker } from '../src/models/Profiles';
+} from '../../src/utils/shiftValidation';
+import { Shift } from '../../src/models/shift';
+import Workstation from '../../src/models/Workstation';
+import { Worker } from '../../src/models/Profiles';
 
 describe('isValidDateRange', () => {
   it('accepts a range where the start is before the end', () => {

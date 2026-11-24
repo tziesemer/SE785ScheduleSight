@@ -11,13 +11,13 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import mongoose from 'mongoose';
 import type { Request, Response } from 'express';
 
-vi.mock('../src/utils/emailService', () => ({
+vi.mock('../../src/utils/emailService', () => ({
   sendWorkerWelcomeEmail: vi.fn().mockResolvedValue(undefined),
   sendManagerWelcomeEmail: vi.fn().mockResolvedValue(undefined),
   sendNotificationEmail: vi.fn().mockResolvedValue(undefined),
 }));
 
-vi.mock('../src/utils/scheduleEventTriggers', () => ({
+vi.mock('../../src/utils/scheduleEventTriggers', () => ({
   triggerTimeOffCreated: vi.fn().mockResolvedValue(undefined),
   triggerSwapInitiated: vi.fn().mockResolvedValue(undefined),
   triggerPeerSwapResponse: vi.fn().mockResolvedValue(undefined),
@@ -30,13 +30,13 @@ import {
   handlePeerAction,
   getScheduleRequests,
   reviewScheduleRequest,
-} from '../src/controllers/scheduleRequestController';
-import { ScheduleRequest } from '../src/models/ScheduleRequest';
-import { Shift } from '../src/models/shift';
-import { Worker } from '../src/models/Profiles';
-import { ScheduleMutationService } from '../src/utils/scheduleMutationService';
-import * as auditTrail from '../src/utils/auditTrail';
-import * as triggers from '../src/utils/scheduleEventTriggers';
+} from '../../src/controllers/scheduleRequestController';
+import { ScheduleRequest } from '../../src/models/ScheduleRequest';
+import { Shift } from '../../src/models/shift';
+import { Worker } from '../../src/models/Profiles';
+import { ScheduleMutationService } from '../../src/utils/scheduleMutationService';
+import * as auditTrail from '../../src/utils/auditTrail';
+import * as triggers from '../../src/utils/scheduleEventTriggers';
 
 const createMockRes = () => {
   const res: Partial<Response> = {};

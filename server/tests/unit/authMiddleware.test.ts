@@ -10,8 +10,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import jwt from 'jsonwebtoken';
 import type { Request, Response, NextFunction } from 'express';
-import { protect, managerOnly } from '../src/middlewares/authMiddleware';
-import { Account } from '../src/models/Account';
+import { protect, managerOnly } from '../../src/middlewares/authMiddleware';
+import { Account } from '../../src/models/Account';
 
 const createMockRes = () => {
   const res: Partial<Response> = {};

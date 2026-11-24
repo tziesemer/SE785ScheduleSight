@@ -20,10 +20,10 @@ import {
   updateWorkerAssignment,
   listShifts,
   deleteWorkerAssignment,
-} from '../src/controllers/shiftController';
-import { Shift } from '../src/models/shift';
-import * as validation from '../src/utils/shiftValidation';
-import * as auditTrail from '../src/utils/auditTrail';
+} from '../../src/controllers/shiftController';
+import { Shift } from '../../src/models/shift';
+import * as validation from '../../src/utils/shiftValidation';
+import * as auditTrail from '../../src/utils/auditTrail';
 
 const createMockRes = () => {
   const res: Partial<Response> = {};

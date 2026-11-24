@@ -10,10 +10,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import mongoose from 'mongoose';
 import type { Request } from 'express';
-import { ScheduleMutationService } from '../src/utils/scheduleMutationService';
-import { ScheduleRequest } from '../src/models/ScheduleRequest';
-import { Shift } from '../src/models/shift';
-import * as auditTrail from '../src/utils/auditTrail';
+import { ScheduleMutationService } from '../../src/utils/scheduleMutationService';
+import { ScheduleRequest } from '../../src/models/ScheduleRequest';
+import { Shift } from '../../src/models/shift';
+import * as auditTrail from '../../src/utils/auditTrail';
 
 describe('ScheduleMutationService', () => {
   let mockSession: any;

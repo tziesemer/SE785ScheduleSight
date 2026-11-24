@@ -13,8 +13,8 @@ import {
   resolveFutureWeekWindow,
   getClippedAssignmentMinutes,
   getFutureScheduledHoursForWorker,
-} from '../src/utils/workedHours';
-import { Shift } from '../src/models/shift';
+} from '../../src/utils/workedHours';
+import { Shift } from '../../src/models/shift';
 
 describe('workedHours utilities', () => {
   beforeEach(() => {

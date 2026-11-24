@@ -11,11 +11,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import mongoose from 'mongoose';
 import type { Request, Response } from 'express';
-import { listAuditLogs } from '../src/controllers/auditLogController';
-import { NotificationController } from '../src/controllers/notificationController';
-import { AuditLog } from '../src/models/AuditLog';
-import { Notification } from '../src/models/Notification';
-import * as auditTrail from '../src/utils/auditTrail';
+import { listAuditLogs } from '../../src/controllers/auditLogController';
+import { NotificationController } from '../../src/controllers/notificationController';
+import { AuditLog } from '../../src/models/AuditLog';
+import { Notification } from '../../src/models/Notification';
+import * as auditTrail from '../../src/utils/auditTrail';
 
 const createMockRes = () => {
   const res: Partial<Response> = {};
