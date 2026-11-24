@@ -86,9 +86,7 @@ function WorkerFormDialog({ worker, onClose, onSaved }) {
     };
 
     if (!isEditing) {
-      payload.userID = form.userID.trim();
       payload.username = form.username.trim();
-      payload.initialPassword = form.initialPassword;
     }
 
     setSaving(true);
@@ -120,22 +118,10 @@ function WorkerFormDialog({ worker, onClose, onSaved }) {
         {/* Two-column grid of fields */}
         <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 2, mt: 1 }}>
           <TextField label="Full name" name="name" value={form.name} onChange={handleChange} required />
-          <TextField label="Employee ID" name="userID" value={form.userID} onChange={handleChange} required  disabled={isEditing}/>
-
           <TextField label="Email" name="email" type="email" value={form.email} onChange={handleChange} required />
           {!isEditing && (
             <TextField label="Username" name="username" value={form.username} onChange={handleChange} required />
           )}
-          
-          {!isEditing && (
-            <TextField
-              label="Initial password"
-              name="initialPassword"
-              type="password"
-              value={form.initialPassword}
-              onChange={handleChange}
-              required
-            />)}
 
           <TextField select label="Designation" name="designation" value={form.designation} onChange={handleChange} required>
             {DESIGNATIONS.map((d) => (

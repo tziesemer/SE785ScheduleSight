@@ -89,7 +89,9 @@ const end = selectedDate.endOf("day").toDate();
         </div>
 
         {loading && <p>Loading...</p>}
-
+        {!loading && shifts.length === 0 && (
+          <Alert severity="info">No shifts scheduled for this day.</Alert>
+        )}
         {!loading &&
           shifts.map((shift) => (
             <div key={shift._id} className="shift-block">
