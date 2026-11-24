@@ -201,6 +201,7 @@ describe('ScheduleSight Integration: Edge Cases, Conflicts & Time-Off Mutations'
   it('updates workedHours, approves time-off request, and atomically removes worker from shift', async () => {
     const managerToken = await seedManagerToken();
 
+    
     const ws = await request(app)
       .post('/api/workstations')
       .set('Authorization', `Bearer ${managerToken}`)
@@ -315,6 +316,7 @@ describe('ScheduleSight Integration: Edge Cases, Conflicts & Time-Off Mutations'
 
     const workerAfter = await request(app)
       .get(`/api/workers/${workerId}`)
+      .set('Authorization', `Bearer ${managerToken}`)
       .query({
         start: '2026-11-28T00:00:00.000Z',
         end: '2026-11-29T23:59:59.999Z',

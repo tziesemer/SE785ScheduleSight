@@ -2,10 +2,8 @@
  * @fileoverview Routes for managing workers, including CRUD operations.
  * @module routes/workerRoutes.ts
  * @author Thomas Z McMahon <tz19453n@pace.edu>
- * @version 0.1
+ * @version 0.2
  */
-
-
 
 import { Router } from 'express';
 import {
@@ -14,19 +12,21 @@ import {
   getWorkerById,
   updateWorker,
   updateWorkerProficiencies,
+  reactivateWorker,
   deleteWorker,
-  updateWorkerWorkedHours
+  updateWorkerWorkedHours,
 } from '../controllers/workerController';
 import { managerOnly, protect } from '../middlewares/authMiddleware';
 
 const router = Router();
 
-router.post('/', protect, createWorker);
-router.get('/', getWorkers);
-router.get('/:id', getWorkerById);
-router.put('/:id', protect, updateWorker);
-router.put('/:id/proficiencies', protect, updateWorkerProficiencies);
-router.delete('/:id', protect, deleteWorker);
+router.post('/', protect, managerOnly, createWorker);
+router.get('/', protect, getWorkers);
+router.get('/:id', protect, getWorkerById);
+router.put('/:id', protect, managerOnly, updateWorker);
+router.put('/:id/proficiencies', protect, managerOnly, updateWorkerProficiencies);
 router.patch('/:id/worked-hours', protect, managerOnly, updateWorkerWorkedHours);
+router.patch('/:id/reactivate', protect, managerOnly, reactivateWorker);
+router.delete('/:id', protect, managerOnly, deleteWorker);
 
 export default router;

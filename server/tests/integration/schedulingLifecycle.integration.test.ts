@@ -232,6 +232,7 @@ describe('ScheduleSight End-to-End API Integration Suite', () => {
     // 7. Verify dynamic future scheduled hours & remaining weekly capacity on GET /api/workers/:id
     const worker1ProfileRes = await request(app)
       .get(`/api/workers/${worker1Id}`)
+      .set('Authorization', `Bearer ${managerToken}`)
       .query({
         start: '2026-11-27T00:00:00.000Z',
         end: '2026-11-29T23:59:59.999Z',

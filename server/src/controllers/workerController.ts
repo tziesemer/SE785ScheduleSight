@@ -2,7 +2,7 @@
  * @fileoverview Controller for managing worker profiles and related operations.
  * @module controllers/workerController.ts
  * @author Thomas Z McMahon <tz19453n@pace.edu>
- * @version 0.5
+ * @version 0.6
  */
 
 import { Request, Response } from 'express';
@@ -144,14 +144,19 @@ const getFutureScheduledMinutesMap = async (
 };
 
 // ---------------------------------------------------------------------------
-// HELPER: Attach computed future scheduled hours & remaining capacity to worker
+// HELPER: Attach computed future scheduled hours & remaining capacity to worker,
+// and strip accommodations unless caller is Manager or Admin (PROFILE-6 / BR-5)
 // ---------------------------------------------------------------------------
-const enrichWorkerWithHours = (workerObj: any, futureScheduledMinutes: number) => {
+const enrichWorkerWithHours = (
+  workerObj: any,
+  futureScheduledMinutes: number,
+  callerRole?: string
+) => {
   const futureScheduledHours = Number((futureScheduledMinutes / 60).toFixed(2));
   const workedHours = Number(workerObj.workedHours ?? 0);
   const weeklyMaxHours = Number(workerObj.weeklyMaxHours ?? 40);
 
-  return {
+  const enriched: Record<string, any> = {
     ...workerObj,
     currentScheduledMinutes: futureScheduledMinutes,
     currentScheduledHours: futureScheduledHours,
@@ -159,6 +164,12 @@ const enrichWorkerWithHours = (workerObj: any, futureScheduledMinutes: number) =
       Math.max(0, weeklyMaxHours - workedHours - futureScheduledHours).toFixed(2)
     ),
   };
+
+  if (callerRole !== 'Manager' && callerRole !== 'Admin') {
+    delete enriched.accommodations;
+  }
+
+  return enriched;
 };
 
 // ---------------------------------------------------------------------------
@@ -291,7 +302,7 @@ export const createWorker = async (req: Request, res: Response): Promise<void> =
 
     res.status(201).json({
       message: 'Worker and login account created successfully.',
-      worker: enrichWorkerWithHours(newWorker.toObject(), 0),
+      worker: enrichWorkerWithHours(newWorker.toObject(), 0, (req as any).user?.accountType),
     });
   } catch (error: any) {
     await session.abortTransaction();
@@ -408,9 +419,10 @@ export const getWorkers = async (req: Request, res: Response): Promise<void> => 
     const { windowStart, windowEnd } = resolveFutureWeekWindow(start, end);
     const workerIds = rawWorkers.map((w: any) => new mongoose.Types.ObjectId(w._id));
     const minutesMap = await getFutureScheduledMinutesMap(workerIds, windowStart, windowEnd);
+    const callerRole = (req as any).user?.accountType;
 
     const workers = rawWorkers.map((w: any) =>
-      enrichWorkerWithHours(w, minutesMap.get(w._id.toString()) || 0)
+      enrichWorkerWithHours(w, minutesMap.get(w._id.toString()) || 0, callerRole)
     );
 
     res.status(200).json({
@@ -461,7 +473,7 @@ export const getWorkerById = async (req: Request, res: Response): Promise<void> 
         start: windowStart.toISOString(),
         end: windowEnd.toISOString(),
       },
-      worker: enrichWorkerWithHours(worker, futureScheduledMinutes),
+      worker: enrichWorkerWithHours(worker, futureScheduledMinutes, (req as any).user?.accountType),
     });
   } catch (error) {
     res.status(500).json({ message: 'Failed to retrieve worker.' });
@@ -541,7 +553,11 @@ export const updateWorker = async (req: Request, res: Response): Promise<void> =
 
     res.status(200).json({
       message: 'Worker updated successfully.',
-      worker: enrichWorkerWithHours(updatedWorker, futureScheduledMinutes),
+      worker: enrichWorkerWithHours(
+        updatedWorker,
+        futureScheduledMinutes,
+        (req as any).user?.accountType
+      ),
     });
   } catch (error: any) {
     res.status(500).json({ message: error.message || 'Failed to update worker.' });
@@ -609,7 +625,11 @@ export const updateWorkerWorkedHours = async (req: Request, res: Response): Prom
 
     res.status(200).json({
       message: 'Worker worked hours updated successfully.',
-      worker: enrichWorkerWithHours(populatedWorker, futureScheduledMinutes),
+      worker: enrichWorkerWithHours(
+        populatedWorker,
+        futureScheduledMinutes,
+        (req as any).user?.accountType
+      ),
     });
   } catch (error: any) {
     res.status(500).json({ message: error.message || 'Failed to update worked hours.' });
@@ -695,7 +715,63 @@ export const updateWorkerProficiencies = async (req: Request, res: Response): Pr
 };
 
 // ---------------------------------------------------------------------------
-// 7. DEACTIVATE OR DELETE WORKER
+// 7. REACTIVATE WORKER ACCOUNT (AUTH-8)
+// ---------------------------------------------------------------------------
+export const reactivateWorker = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { id } = req.params;
+    const query = mongoose.Types.ObjectId.isValid(id) ? { _id: id } : { userID: id };
+
+    const worker = await Worker.findOne(query);
+    if (!worker) {
+      res.status(404).json({ message: 'Worker not found.' });
+      return;
+    }
+
+    const previousWorker = worker.toObject();
+    if (!worker.isActive) {
+      worker.isActive = true;
+      await worker.save();
+    }
+
+    const previousAccount = await Account.findOne({ profile: worker._id }).lean();
+    const updatedAccount = await Account.findOneAndUpdate(
+      { profile: worker._id },
+      { accountStatus: 'active' },
+      { new: true }
+    ).lean();
+
+    if (previousWorker.isActive !== worker.isActive) {
+      await recordAudit(req, {
+        action: 'update',
+        resourceType: 'Worker',
+        resourceId: String(worker._id),
+        before: previousWorker,
+        after: worker.toObject(),
+      });
+    }
+
+    if (updatedAccount) {
+      await recordAudit(req, {
+        action: 'update',
+        resourceType: 'Account',
+        resourceId: String(updatedAccount._id),
+        before: previousAccount,
+        after: updatedAccount,
+      });
+    }
+
+    res.status(200).json({
+      message: `Worker ${worker.name} reactivated successfully.`,
+      worker: enrichWorkerWithHours(worker.toObject(), 0, (req as any).user?.accountType),
+    });
+  } catch (error) {
+    res.status(500).json({ message: 'Failed to reactivate worker.' });
+  }
+};
+
+// ---------------------------------------------------------------------------
+// 8. DEACTIVATE OR DELETE WORKER
 // ---------------------------------------------------------------------------
 export const deleteWorker = async (req: Request, res: Response): Promise<void> => {
   try {
