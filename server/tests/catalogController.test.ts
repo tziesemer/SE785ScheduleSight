@@ -61,10 +61,12 @@ describe('Workstation & Proficiency Controllers', () => {
     });
 
     it('returns all workstations on getWorkstations', async () => {
-      vi.spyOn(Workstation, 'find').mockResolvedValue([
-        { name: 'Assembly Line 1' },
-        { name: 'Packaging' },
-      ] as any);
+      vi.spyOn(Workstation, 'find').mockReturnValue({
+        sort: vi.fn().mockResolvedValue([
+          { name: 'Assembly Line 1' },
+          { name: 'Packaging' },
+        ]),
+      } as any);
 
       const req = {} as Request;
       const res = createMockRes();

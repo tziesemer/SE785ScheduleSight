@@ -44,7 +44,7 @@ export const assignWorker = async (
   return response.data;
 };
 export const updateShift = async (shiftId, payload) => {
-  const response = await api.put(`/api/shifts/${shiftId}`, payload);
+  const response = await api.patch(`/api/shifts/${shiftId}`, payload);
 
   return response.data;
 };

@@ -12,6 +12,7 @@ import mongoose from 'mongoose';
 import type { Request, Response } from 'express';
 import {
   createShift,
+  updateShift,
   addWorkstationRequirement,
   addWorkerAssignment,
   publishShift,
@@ -131,6 +132,37 @@ describe('shiftController', () => {
       expect(res.status).toHaveBeenCalledWith(409);
       expect(res.json).toHaveBeenCalledWith({
         message: 'Worker already has an overlapping assignment in this shift.',
+      });
+    });
+  });
+
+  describe('updateShift', () => {
+    it('rejects changing a published shift back to draft', async () => {
+      const shiftId = new mongoose.Types.ObjectId();
+      const publishedShift: any = {
+        _id: shiftId,
+        status: 'published',
+        startsAt: new Date('2026-11-25T08:00:00.000Z'),
+        endsAt: new Date('2026-11-25T16:00:00.000Z'),
+        save: vi.fn().mockResolvedValue(true),
+        toObject: () => ({ status: 'published' }),
+      };
+      vi.spyOn(Shift, 'findById').mockResolvedValueOnce(publishedShift);
+
+      const req = {
+        params: { shiftId: shiftId.toString() },
+        body: { status: 'draft' },
+        user: { _id: new mongoose.Types.ObjectId() },
+      } as unknown as Request;
+      const res = createMockRes();
+
+      await updateShift(req, res);
+
+      expect(publishedShift.status).toBe('published');
+      expect(publishedShift.save).not.toHaveBeenCalled();
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(res.json).toHaveBeenCalledWith({
+        message: 'A published shift cannot be changed back to draft.',
       });
     });
   });

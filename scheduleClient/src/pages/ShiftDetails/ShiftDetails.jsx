@@ -569,7 +569,9 @@ function ShiftDetails() {
                     })
                   }
                 >
-                  <option value="draft">Draft</option>
+                  {shift.status !== "published" && (
+                    <option value="draft">Draft</option>
+                  )}
 
                   <option value="published">Published</option>
 

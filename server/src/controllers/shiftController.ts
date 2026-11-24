@@ -114,6 +114,11 @@ export const updateShift = async (req: AuthRequest, res: Response): Promise<void
       return;
     }
 
+    if (shift.status === 'published' && req.body.status === 'draft') {
+      res.status(400).json({ message: 'A published shift cannot be changed back to draft.' });
+      return;
+    }
+
     const before = shift.toObject();
     const allowedFields: (keyof IShift)[] = ['siteId', 'name', 'startsAt', 'endsAt', 'timezone', 'status'];
     for (const field of allowedFields) {
