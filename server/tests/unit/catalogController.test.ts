@@ -45,6 +45,9 @@ describe('Workstation & Proficiency Controllers', () => {
 
   describe('workStationController', () => {
     it('creates a workstation and returns 201', async () => {
+      vi.spyOn(Workstation, 'findOne').mockReturnValue({
+        lean: vi.fn().mockResolvedValue(null),
+      } as any);
       const saveSpy = vi
         .spyOn(Workstation.prototype, 'save')
         .mockResolvedValue(undefined as any);
@@ -94,6 +97,9 @@ describe('Workstation & Proficiency Controllers', () => {
 
     it('updates and deletes a workstation', async () => {
       const wsId = new mongoose.Types.ObjectId();
+      vi.spyOn(Workstation, 'findOne').mockReturnValue({
+        lean: vi.fn().mockResolvedValue(null),
+      } as any);
       vi.spyOn(Workstation, 'findById').mockReturnValue({
         lean: vi.fn().mockResolvedValue({ _id: wsId, name: 'Old Name' }),
       } as any);
