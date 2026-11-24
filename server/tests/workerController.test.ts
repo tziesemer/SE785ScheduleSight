@@ -1,14 +1,13 @@
 /**
- * @fileoverview Unit tests for auth routes, including login and password change functionality, ensuring correct authentication and authorization behavior.
- * @module tests/authRoutes.test.ts
+ * @fileoverview Unit tests for workerController, covering worker CRUD, worked-hours tracking, proficiency updates, and soft deletion.
+ * @module tests/workerController.test.ts
  * @author Thomas Z McMahon <tz19453n@pace.edu>
- * @version 0.1
+ * @version 0.2
  */
-
-
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import mongoose from 'mongoose';
+import bcrypt from 'bcrypt';
 import type { Request, Response } from 'express';
 
 vi.mock('../src/utils/emailService', () => ({
@@ -16,12 +15,19 @@ vi.mock('../src/utils/emailService', () => ({
 }));
 
 import {
+  createWorker,
   getWorkers,
   getWorkerById,
+  updateWorker,
   updateWorkerWorkedHours,
+  updateWorkerProficiencies,
+  deleteWorker,
 } from '../src/controllers/workerController';
 import { Worker } from '../src/models/Profiles';
+import { Account } from '../src/models/Account';
+import { Proficiency } from '../src/models/Proficiency';
 import { Shift } from '../src/models/shift';
+import * as counterModel from '../src/models/Counter';
 import * as auditTrail from '../src/utils/auditTrail';
 
 const createMockRes = () => {
@@ -35,6 +41,94 @@ describe('workerController', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     vi.spyOn(auditTrail, 'recordAudit').mockResolvedValue();
+    vi.spyOn(auditTrail, 'flushAuditLogs').mockImplementation(() => {});
+    vi.spyOn(auditTrail, 'discardAuditLogs').mockImplementation(() => {});
+  });
+
+  describe('createWorker', () => {
+    it('creates worker profile + linked account in a transaction and resolves proficiencies by name', async () => {
+      const mockSession: any = {
+        startTransaction: vi.fn(),
+        commitTransaction: vi.fn().mockResolvedValue(undefined),
+        abortTransaction: vi.fn().mockResolvedValue(undefined),
+        endSession: vi.fn(),
+      };
+      vi.spyOn(mongoose, 'startSession').mockResolvedValue(mockSession);
+      vi.spyOn(Account, 'findOne').mockResolvedValue(null);
+      vi.spyOn(Worker, 'findOne').mockReturnValue({
+        session: vi.fn().mockResolvedValue(null),
+      } as any);
+      vi.spyOn(counterModel, 'getNextCustomId').mockResolvedValue('WRK-010');
+      vi.spyOn(bcrypt, 'hash').mockResolvedValue('hashed_temp' as never);
+
+      const profId = new mongoose.Types.ObjectId();
+      vi.spyOn(Proficiency, 'findOne').mockResolvedValue({ _id: profId, name: 'CAD' } as any);
+
+      const workerId = new mongoose.Types.ObjectId();
+      const createdWorkerDoc: any = {
+        _id: workerId,
+        userID: 'WRK-010',
+        name: 'Taylor Swift',
+        weeklyMaxHours: 40,
+        workedHours: 0,
+        toObject: () => ({
+          _id: workerId,
+          userID: 'WRK-010',
+          name: 'Taylor Swift',
+          weeklyMaxHours: 40,
+          workedHours: 0,
+        }),
+      };
+
+      vi.spyOn(Worker, 'create').mockResolvedValue([createdWorkerDoc] as any);
+      vi.spyOn(Account, 'create').mockResolvedValue([
+        { _id: new mongoose.Types.ObjectId(), username: 'tswift' },
+      ] as any);
+
+      const req = {
+        body: {
+          name: 'Taylor Swift',
+          email: 'tswift@example.com',
+          designation: 'Technician',
+          proficiencies: ['CAD'],
+          accommodations: ['  Ergonomic chair  ', ''],
+        },
+      } as unknown as Request;
+      const res = createMockRes();
+
+      await createWorker(req, res);
+
+      expect(mockSession.commitTransaction).toHaveBeenCalledOnce();
+      expect(auditTrail.flushAuditLogs).toHaveBeenCalledWith(req);
+      expect(res.status).toHaveBeenCalledWith(201);
+      expect(res.json).toHaveBeenCalledWith(
+        expect.objectContaining({
+          worker: expect.objectContaining({
+            userID: 'WRK-010',
+            remainingWeeklyCapacity: 40,
+          }),
+        })
+      );
+    });
+
+    it('returns 400 and aborts transaction when required fields are missing', async () => {
+      const mockSession: any = {
+        startTransaction: vi.fn(),
+        commitTransaction: vi.fn(),
+        abortTransaction: vi.fn().mockResolvedValue(undefined),
+        endSession: vi.fn(),
+      };
+      vi.spyOn(mongoose, 'startSession').mockResolvedValue(mockSession);
+
+      const req = { body: { name: 'Incomplete' } } as Request;
+      const res = createMockRes();
+
+      await createWorker(req, res);
+
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(mockSession.abortTransaction).toHaveBeenCalledOnce();
+      expect(mockSession.endSession).toHaveBeenCalledOnce();
+    });
   });
 
   describe('getWorkers', () => {
@@ -122,6 +216,44 @@ describe('workerController', () => {
 
       expect(res.status).toHaveBeenCalledWith(404);
       expect(res.json).toHaveBeenCalledWith({ message: 'Worker not found.' });
+    });
+  });
+
+  describe('updateWorker', () => {
+    it('updates allowed worker fields and ignores disallowed fields', async () => {
+      const workerId = new mongoose.Types.ObjectId();
+      vi.spyOn(Worker, 'findOne').mockReturnValue({
+        lean: vi.fn().mockResolvedValue({ _id: workerId, weeklyMaxHours: 32 }),
+      } as any);
+      vi.spyOn(Worker, 'findOneAndUpdate').mockReturnValue({
+        populate: vi.fn().mockReturnValue({
+          lean: vi.fn().mockResolvedValue({
+            _id: workerId,
+            weeklyMaxHours: 40,
+            workedHours: 10,
+            proficiencies: [],
+          }),
+        }),
+      } as any);
+      vi.spyOn(Shift, 'find').mockReturnValue({
+        lean: vi.fn().mockResolvedValue([]),
+      } as any);
+
+      const req = {
+        params: { id: 'WRK-001' },
+        body: { weeklyMaxHours: 40, userID: 'SHOULD_IGNORE' },
+        query: {},
+      } as unknown as Request;
+      const res = createMockRes();
+
+      await updateWorker(req, res);
+
+      expect(res.status).toHaveBeenCalledWith(200);
+      expect(res.json).toHaveBeenCalledWith(
+        expect.objectContaining({
+          worker: expect.objectContaining({ weeklyMaxHours: 40, remainingWeeklyCapacity: 30 }),
+        })
+      );
     });
   });
 
@@ -234,6 +366,64 @@ describe('workerController', () => {
       expect(mockDoc.save).not.toHaveBeenCalled();
       expect(res.status).toHaveBeenCalledWith(400);
       expect(res.json).toHaveBeenCalledWith({ message: 'workedHours cannot be negative.' });
+    });
+  });
+
+  describe('updateWorkerProficiencies', () => {
+    it('adds proficiencies via updateWorkerProficiencies', async () => {
+      const workerId = new mongoose.Types.ObjectId();
+      const existingProfId = new mongoose.Types.ObjectId();
+      const addedProfId = new mongoose.Types.ObjectId();
+
+      const workerDoc: any = {
+        _id: workerId,
+        proficiencies: [existingProfId],
+        save: vi.fn().mockResolvedValue(true),
+        toObject: () => ({ _id: workerId, proficiencies: [existingProfId] }),
+      };
+
+      vi.spyOn(Worker, 'findOne').mockResolvedValue(workerDoc);
+      vi.spyOn(Proficiency, 'findById').mockResolvedValue({ _id: addedProfId } as any);
+      vi.spyOn(Worker, 'findById').mockReturnValue({
+        populate: vi.fn().mockReturnValue({
+          lean: vi.fn().mockResolvedValue({
+            _id: workerId,
+            proficiencies: [{ _id: existingProfId }, { _id: addedProfId }],
+          }),
+        }),
+      } as any);
+
+      const req = {
+        params: { id: 'WRK-001' },
+        body: { proficiencies: [addedProfId.toString()], operation: 'add' },
+      } as unknown as Request;
+      const res = createMockRes();
+
+      await updateWorkerProficiencies(req, res);
+
+      expect(workerDoc.proficiencies).toHaveLength(2);
+      expect(res.status).toHaveBeenCalledWith(200);
+    });
+  });
+
+  describe('deleteWorker', () => {
+    it('soft-deletes worker by setting linked account accountStatus to inactive', async () => {
+      const workerId = new mongoose.Types.ObjectId();
+      vi.spyOn(Worker, 'findOne').mockResolvedValue({ _id: workerId, name: 'Jordan' } as any);
+      vi.spyOn(Account, 'findOne').mockReturnValue({
+        lean: vi.fn().mockResolvedValue({ _id: new mongoose.Types.ObjectId(), accountStatus: 'active' }),
+      } as any);
+      vi.spyOn(Account, 'findOneAndUpdate').mockReturnValue({
+        lean: vi.fn().mockResolvedValue({ _id: new mongoose.Types.ObjectId(), accountStatus: 'inactive' }),
+      } as any);
+
+      const req = { params: { id: 'WRK-001' } } as unknown as Request;
+      const res = createMockRes();
+
+      await deleteWorker(req, res);
+
+      expect(res.status).toHaveBeenCalledWith(200);
+      expect(res.json).toHaveBeenCalledWith({ message: 'Worker Jordan deactivated successfully.' });
     });
   });
 });

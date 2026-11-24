@@ -9,8 +9,11 @@
     "build": "rm -rf dist && npx tsc",
     "start": "node dist/index.js",
     "seed:admin": "ts-node src/seeds/seedAdmin.ts",
-    "test": "vitest run",
-    "test:watch": "vitest"
+    "test": "vitest run --exclude tests/integration/**",
+  "test:integration": "vitest run tests/integration",
+  "test:all": "vitest run",
+  "test:coverage": "vitest run --coverage",
+  "test:watch": "vitest"
   },
   "dependencies": {
     "bcrypt": "^6.0.0",
@@ -28,6 +31,9 @@
     "@types/express": "^5.0.0",
     "@types/jsonwebtoken": "^9.0.9",
     "@types/node": "^22.13.12",
+    "@types/supertest": "^7.2.1",
+    "mongodb-memory-server": "^10.4.3",
+    "supertest": "^7.3.2",
     "typescript": "^5.8.2",
     "vitest": "^4.1.12"
   },

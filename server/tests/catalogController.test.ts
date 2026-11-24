@@ -16,6 +16,7 @@ import {
   getWorkstationById,
   updateWorkstation,
   deleteWorkstation,
+  reorderWorkstations,
 } from '../src/controllers/workStationController';
 import {
   createProficiency,
@@ -119,6 +120,39 @@ describe('Workstation & Proficiency Controllers', () => {
 
       await deleteWorkstation(delReq, delRes);
       expect(delRes.status).toHaveBeenCalledWith(200);
+    });
+
+    it('reorders workstations via bulkWrite and returns sorted list', async () => {
+      const id1 = new mongoose.Types.ObjectId().toString();
+      const id2 = new mongoose.Types.ObjectId().toString();
+
+      const bulkSpy = vi.spyOn(Workstation, 'bulkWrite').mockResolvedValue({} as any);
+      vi.spyOn(Workstation, 'find').mockReturnValue({
+        sort: vi.fn().mockResolvedValue([
+          { _id: id1, priorityOrder: 1 },
+          { _id: id2, priorityOrder: 2 },
+        ]),
+      } as any);
+
+      const req = { body: { orderedIds: [id1, id2] } } as Request;
+      const res = createMockRes();
+
+      await reorderWorkstations(req, res);
+
+      expect(bulkSpy).toHaveBeenCalledWith([
+        { updateOne: { filter: { _id: id1 }, update: { $set: { priorityOrder: 1 } } } },
+        { updateOne: { filter: { _id: id2 }, update: { $set: { priorityOrder: 2 } } } },
+      ]);
+      expect(res.status).toHaveBeenCalledWith(200);
+    });
+
+    it('returns 400 when orderedIds contains an invalid ObjectId', async () => {
+      const req = { body: { orderedIds: ['bad-id'] } } as Request;
+      const res = createMockRes();
+
+      await reorderWorkstations(req, res);
+
+      expect(res.status).toHaveBeenCalledWith(400);
     });
   });
 

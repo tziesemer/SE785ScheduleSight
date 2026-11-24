@@ -1,13 +1,13 @@
 /**
- * @fileoverview Unit tests for auth routes, including login and password change functionality, ensuring correct authentication and authorization behavior.
- * @module tests/authRoutes.test.ts
+ * @fileoverview Unit tests for shift validation logic, ensuring correct behavior for shift scheduling and worker assignment.
+ * @module tests/shiftValidation.test.ts
  * @author Thomas Z McMahon <tz19453n@pace.edu>
  * @version 0.3
  */
 
 
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import mongoose from 'mongoose';
 import {
   isValidDateRange,
@@ -15,7 +15,13 @@ import {
   getAssignmentMinutes,
   workerMeetsWorkstationRequirements,
   exceedsWorkstationCapacity,
+  workerHasConflictInOtherShift,
+  validateWorkerForWorkstation,
+  validateWorkstation,
 } from '../src/utils/shiftValidation';
+import { Shift } from '../src/models/shift';
+import Workstation from '../src/models/Workstation';
+import { Worker } from '../src/models/Profiles';
 
 describe('isValidDateRange', () => {
   it('accepts a range where the start is before the end', () => {
@@ -210,5 +216,51 @@ describe('exceedsWorkstationCapacity', () => {
         excludeAssignmentId: a2Id,
       })
     ).toBe(false);
+  });
+});
+
+describe('validateWorkstation, validateWorkerForWorkstation & workerHasConflictInOtherShift', () => {
+  it('throws when workstation is inactive', async () => {
+    const wsId = new mongoose.Types.ObjectId();
+    vi.spyOn(Workstation, 'findById').mockResolvedValue({ _id: wsId, isActive: false } as any);
+
+    await expect(validateWorkstation(wsId)).rejects.toThrow(
+      'Workstation is inactive and cannot be scheduled.'
+    );
+  });
+
+  it('throws when worker lacks required workstation proficiencies', async () => {
+    const workerId = new mongoose.Types.ObjectId();
+    const wsId = new mongoose.Types.ObjectId();
+    const requiredProfId = new mongoose.Types.ObjectId();
+
+    vi.spyOn(Worker as any, 'findById').mockResolvedValue({
+      _id: workerId,
+      isActive: true,
+      proficiencies: [],
+    } as any);
+    vi.spyOn(Workstation, 'findById').mockResolvedValue({
+      _id: wsId,
+      isActive: true,
+      requiredProficiencies: [{ proficiencyId: requiredProfId, required: true }],
+    } as any);
+
+    await expect(validateWorkerForWorkstation({ workerId, workstationId: wsId })).rejects.toThrow(
+      'Worker does not meet the proficiency requirements for this workstation.'
+    );
+  });
+
+  it('returns true when workerHasConflictInOtherShift finds an overlapping shift', async () => {
+    vi.spyOn(Shift, 'findOne').mockReturnValue({
+      select: vi.fn().mockResolvedValue({ _id: new mongoose.Types.ObjectId() }),
+    } as any);
+
+    const hasConflict = await workerHasConflictInOtherShift({
+      workerId: new mongoose.Types.ObjectId(),
+      startsAt: '2026-11-25T08:00:00.000Z',
+      endsAt: '2026-11-25T16:00:00.000Z',
+    });
+
+    expect(hasConflict).toBe(true);
   });
 });

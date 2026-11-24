@@ -17,6 +17,9 @@ import {
   addWorkerAssignment,
   publishShift,
   getWorkerSchedule,
+  updateWorkerAssignment,
+  listShifts,
+  deleteWorkerAssignment,
 } from '../src/controllers/shiftController';
 import { Shift } from '../src/models/shift';
 import * as validation from '../src/utils/shiftValidation';
@@ -82,6 +85,155 @@ describe('shiftController', () => {
         message: 'Workstation requirement must be within the shift time range.',
       });
     });
+
+    describe('getShiftById, listShifts & updateShift', () => {
+    it('blocks editing a completed or cancelled shift with 400', async () => {
+      vi.spyOn(Shift, 'findById').mockResolvedValue({
+        _id: new mongoose.Types.ObjectId(),
+        status: 'completed',
+      } as any);
+
+      const req = {
+        params: { shiftId: new mongoose.Types.ObjectId().toString() },
+        body: { name: 'Updated Shift' },
+      } as unknown as Request;
+      const res = createMockRes();
+
+      await updateShift(req, res);
+
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(res.json).toHaveBeenCalledWith({ message: 'A completed shift cannot be edited.' });
+    });
+
+    it('lists active shifts filtered by date window', async () => {
+      const chain = {
+        sort: vi.fn().mockReturnThis(),
+        populate: vi.fn().mockReturnThis(),
+        then: (resolve: any) => resolve([{ name: 'Day Shift' }]),
+      };
+      vi.spyOn(Shift, 'find').mockReturnValue(chain as any);
+
+      const req = {
+        query: {
+          start: '2026-11-25T00:00:00.000Z',
+          end: '2026-11-26T00:00:00.000Z',
+        },
+      } as unknown as Request;
+      const res = createMockRes();
+
+      await listShifts(req, res);
+
+      expect(res.status).toHaveBeenCalledWith(200);
+      expect(res.json).toHaveBeenCalledWith([{ name: 'Day Shift' }]);
+    });
+  });
+
+  describe('updateWorkerAssignment & deleteWorkerAssignment', () => {
+    it('updates assignment times and breakMinutes when valid and non-conflicting', async () => {
+      const shiftId = new mongoose.Types.ObjectId();
+      const wsReqId = new mongoose.Types.ObjectId();
+      const assignId = new mongoose.Types.ObjectId();
+      const workerId = new mongoose.Types.ObjectId();
+
+      vi.spyOn(validation, 'validateWorkerForWorkstation').mockResolvedValue({} as any);
+      vi.spyOn(validation, 'workerHasConflictInOtherShift').mockResolvedValue(false);
+
+      const assignmentDoc: any = {
+        _id: assignId,
+        workerId,
+        startsAt: new Date('2026-11-25T08:00:00.000Z'),
+        endsAt: new Date('2026-11-25T12:00:00.000Z'),
+        breakMinutes: 0,
+        status: 'scheduled',
+      };
+
+      const shiftDoc: any = {
+        _id: shiftId,
+        status: 'draft',
+        save: vi.fn().mockResolvedValue(true),
+        toObject: () => ({}),
+        workstationAssignments: {
+          id: vi.fn().mockReturnValue({
+            _id: wsReqId,
+            workstationId: new mongoose.Types.ObjectId(),
+            requiredWorkers: 1,
+            startsAt: new Date('2026-11-25T08:00:00.000Z'),
+            endsAt: new Date('2026-11-25T16:00:00.000Z'),
+            assignments: Object.assign([assignmentDoc], {
+              id: vi.fn().mockReturnValue(assignmentDoc),
+            }),
+          }),
+        },
+      };
+
+      const populateChain = {
+        populate: vi.fn().mockReturnThis(),
+        then: (resolve: any) => resolve(shiftDoc),
+      };
+
+      vi.spyOn(Shift, 'findById')
+        .mockResolvedValueOnce(shiftDoc)
+        .mockReturnValueOnce(populateChain as any);
+
+      const req = {
+        params: {
+          shiftId: shiftId.toString(),
+          workstationAssignmentId: wsReqId.toString(),
+          assignmentId: assignId.toString(),
+        },
+        body: {
+          endsAt: '2026-11-25T14:00:00.000Z',
+          breakMinutes: 30,
+        },
+      } as unknown as Request;
+      const res = createMockRes();
+
+      await updateWorkerAssignment(req, res);
+
+      expect(assignmentDoc.breakMinutes).toBe(30);
+      expect(shiftDoc.save).toHaveBeenCalledOnce();
+      expect(res.status).toHaveBeenCalledWith(200);
+    });
+
+    it('deletes a worker assignment subdocument and returns 204', async () => {
+      const shiftId = new mongoose.Types.ObjectId();
+      const wsReqId = new mongoose.Types.ObjectId();
+      const assignId = new mongoose.Types.ObjectId();
+
+      const deleteOneSpy = vi.fn();
+      const shiftDoc: any = {
+        _id: shiftId,
+        status: 'draft',
+        save: vi.fn().mockResolvedValue(true),
+        toObject: () => ({}),
+        workstationAssignments: {
+          id: vi.fn().mockReturnValue({
+            assignments: {
+              id: vi.fn().mockReturnValue({ _id: assignId, deleteOne: deleteOneSpy }),
+            },
+          }),
+        },
+      };
+
+      vi.spyOn(Shift, 'findById').mockResolvedValue(shiftDoc);
+
+      const req = {
+        params: {
+          shiftId: shiftId.toString(),
+          workstationAssignmentId: wsReqId.toString(),
+          assignmentId: assignId.toString(),
+        },
+      } as unknown as Request;
+      const res = createMockRes();
+
+      await deleteWorkerAssignment(req, res);
+
+      expect(deleteOneSpy).toHaveBeenCalledOnce();
+      expect(shiftDoc.save).toHaveBeenCalledOnce();
+      expect(res.status).toHaveBeenCalledWith(204);
+    });
+  });
+  
   });
 
   describe('addWorkerAssignment', () => {
