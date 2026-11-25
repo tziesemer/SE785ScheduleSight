@@ -1,3 +1,12 @@
+/**
+ * @fileoverview Provides utility functions for initializing and configuring the Express application, including middleware setup for request logging, CORS handling, and body parsing.
+ * @module utils/app
+ * @author Thomas Z McMahon <tz19453n@pace.edu>
+ * @version 0.4
+ */
+
+
+
 import express from 'express'
 import cors from 'cors'
 import { ORIGIN } from '../constants/index'

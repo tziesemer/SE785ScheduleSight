@@ -1,4 +1,12 @@
-// utils/profileLookup.ts
+/**
+ * @fileoverview Provides utility functions for looking up user profiles by userID, supporting multiple profile types (Worker, Manager, Admin) and returning standardized profile information including name, email, and role.
+ * @module utils/profileLookup
+ * @author Thomas Z McMahon <tz19453n@pace.edu>
+ * @version 0.1
+ */
+
+
+
 import mongoose from 'mongoose';
 import { Manager, Worker, Admin } from '../models/Profiles';
 import { ProfileRoleModel } from '../models/Notification';

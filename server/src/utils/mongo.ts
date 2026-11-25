@@ -1,3 +1,12 @@
+/**
+ * @fileoverview Provides a singleton class for managing MongoDB connections using Mongoose, including connection state tracking and event handling for connection lifecycle events.
+ * @module utils/mongo
+ * @author Thomas Z McMahon <tz19453n@pace.edu>
+ * @version 0.1
+ */
+
+
+
 import mongoose from 'mongoose'
 import { MONGO_URI, MONGO_OPTIONS } from '../constants/index'
 import logger from './logger'

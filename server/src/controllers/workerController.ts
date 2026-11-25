@@ -16,6 +16,8 @@ import { Shift } from '../models/shift';
 import { getNextCustomId } from '../models/Counter';
 import { sendWorkerWelcomeEmail } from '../utils/emailService';
 import { discardAuditLogs, flushAuditLogs, recordAudit } from '../utils/auditTrail';
+import { aggregateWorkerStats, ShiftLog } from '../utils/aggregateWorkerStats';
+import { getAssignmentMinutes } from '../utils/shiftValidation';
 import {
   resolveFutureWeekWindow,
   getClippedAssignmentMinutes,
@@ -805,5 +807,100 @@ export const deleteWorker = async (req: Request, res: Response): Promise<void> =
     res.status(200).json({ message: `Worker ${worker.name} deactivated successfully.` });
   } catch (error) {
     res.status(500).json({ message: 'Failed to deactivate worker.' });
+  }
+};
+
+// ---------------------------------------------------------------------------
+// 9. GET AGGREGATED WORKER STATS (Hours & workstation breakdown per worker)
+// ---------------------------------------------------------------------------
+export const getWorkerStats = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { start, end, workerId, status } = req.query;
+
+    if (start && Number.isNaN(new Date(String(start)).getTime())) {
+      res.status(400).json({ message: 'Invalid start date.' });
+      return;
+    }
+    if (end && Number.isNaN(new Date(String(end)).getTime())) {
+      res.status(400).json({ message: 'Invalid end date.' });
+      return;
+    }
+
+    // Default to non-cancelled shifts (or restrict to completed shifts if desired)
+    const shiftFilter: Record<string, any> = {
+      status: status ? String(status) : { $ne: 'cancelled' },
+    };
+
+    if (start && end) {
+      shiftFilter.startsAt = { $lt: new Date(String(end)) };
+      shiftFilter.endsAt = { $gt: new Date(String(start)) };
+    }
+
+    // Resolve worker filter if a specific Mongo _id or custom userID (e.g., WRK001) was passed
+    let targetWorkerObjectId: string | undefined;
+    if (workerId) {
+      const workerQuery = mongoose.Types.ObjectId.isValid(String(workerId))
+        ? { _id: String(workerId) }
+        : { userID: String(workerId) };
+      const workerDoc = await Worker.findOne(workerQuery).select('_id').lean();
+      if (!workerDoc) {
+        res.status(404).json({ message: 'Worker not found.' });
+        return;
+      }
+      targetWorkerObjectId = workerDoc._id.toString();
+      shiftFilter['workstationAssignments.assignments.workerId'] = workerDoc._id;
+    }
+
+    // Fetch shifts and populate worker & workstation names
+    const shifts = await Shift.find(shiftFilter)
+      .populate('workstationAssignments.workstationId', 'name')
+      .populate('workstationAssignments.assignments.workerId', 'name userID')
+      .lean();
+
+    // Flatten nested shift assignments into ShiftLog[] for aggregateWorkerStats
+    const shiftLogs: ShiftLog[] = [];
+
+    for (const shift of shifts) {
+      for (const reqItem of shift.workstationAssignments || []) {
+        const workstationDoc = reqItem.workstationId as any;
+        const workstationName = workstationDoc?.name || 'Unassigned Station';
+
+        for (const assignment of reqItem.assignments || []) {
+          if (['cancelled', 'no_show'].includes(assignment.status)) continue;
+
+          const workerDoc = assignment.workerId as any;
+          const resolvedWorkerId = workerDoc?._id?.toString() || assignment.workerId?.toString();
+          if (!resolvedWorkerId) continue;
+
+          if (targetWorkerObjectId && resolvedWorkerId !== targetWorkerObjectId) {
+            continue;
+          }
+
+          const netMinutes = getAssignmentMinutes(assignment);
+          const hours = Number((netMinutes / 60).toFixed(2));
+
+          shiftLogs.push({
+            workerId: resolvedWorkerId,
+            workerName: workerDoc?.name || 'Unknown Worker',
+            workstation: workstationName,
+            hours,
+          });
+        }
+      }
+    }
+
+    const stats = aggregateWorkerStats(shiftLogs);
+
+    res.status(200).json({
+      data: stats,
+      meta: {
+        totalAssignmentsProcessed: shiftLogs.length,
+        start: start ? String(start) : null,
+        end: end ? String(end) : null,
+      },
+    });
+  } catch (error: any) {
+    console.error('Error aggregating worker stats:', error);
+    res.status(500).json({ message: 'Failed to retrieve worker statistics.' });
   }
 };

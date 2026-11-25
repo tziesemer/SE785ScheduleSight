@@ -1,4 +1,12 @@
-// utils/emailService.ts
+/**
+ * @fileoverview Provides utility functions for sending emails via the Resend service, including worker welcome emails and generic notification emails, with HTML templates and error handling.
+ * @module utils/emailService
+ * @author Thomas Z McMahon <tz19453n@pace.edu>
+ * @version 0.2
+ */
+
+
+
 import { Resend } from 'resend';
 
 const resend = new Resend(process.env.RESEND_API_KEY);

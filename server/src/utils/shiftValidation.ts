@@ -1,3 +1,12 @@
+/**
+ * @fileoverview Provides utility functions for validating shift assignments, including date range checks, overlap detection, accommodation conflicts, proficiency requirements, and workstation capacity checks.
+ * @module utils/shiftValidation
+ * @author Thomas Z McMahon <tz19453n@pace.edu>
+ * @version 0.5
+ */
+
+
+
 import mongoose from 'mongoose';
 import { Worker } from '../models/Profiles';
 import { Workstation } from '../models/Workstation';

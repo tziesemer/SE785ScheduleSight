@@ -1,4 +1,12 @@
-// utils/scheduleEventTriggers.ts
+/**
+ * @fileoverview Provides utility functions for triggering notifications based on schedule events, including time-off requests, shift swaps, and shift updates, with support for notifying relevant managers and workers.
+ * @module utils/scheduleEventTriggers
+ * @author Thomas Z McMahon <tz19453n@pace.edu>
+ * @version 0.1
+ */
+
+
+
 import mongoose from 'mongoose';
 import { IScheduleRequest } from '../models/ScheduleRequest';
 import { NotificationService } from './notificationService';
