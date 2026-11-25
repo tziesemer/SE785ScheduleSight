@@ -12,6 +12,7 @@
 import dotenv from 'dotenv'
 dotenv.config()
 
+import http from 'http';
 import app from './utils/app' // (server)
 import mongo from './utils/mongo' // (database)
 import { PORT } from './constants/index'
@@ -27,6 +28,7 @@ import auditLogRoutes from './routes/auditLogRoutes';
 import errorHandler from './middlewares/error-handler'
 import logger from './utils/logger'
 import { AuditLog } from './models/AuditLog'
+import { initSocketServer } from './utils/socket';
 
 const bootstrap = async () => {
   await mongo.connect()
@@ -53,9 +55,12 @@ const bootstrap = async () => {
 
   app.use(errorHandler)
 
-  app.listen(PORT, () => {
-    logger.info('server_listening', { port: PORT })
-  })
+  const httpServer = http.createServer(app);
+  initSocketServer(httpServer);
+
+  httpServer.listen(PORT, () => {
+    logger.info('server_listening', { port: PORT });
+  });
 }
 
 bootstrap().catch((error: unknown) => {

@@ -1,8 +1,17 @@
-// utils/notificationService.ts
+/**
+ * @fileoverview Provides utility functions for creating and dispatching notifications to users, including in-app notifications, real-time socket alerts, and email notifications.
+ * @module utils/notificationService
+ * @author Thomas Z McMahon <tz19453n@pace.edu>
+ * @version 0.3
+ */
+
+
+
 import { Types } from 'mongoose';
 import { Notification, NotificationType, ProfileRoleModel } from '../models/Notification';
 import { findProfileByUserID } from './profileLookup';
 import { sendNotificationEmail } from './emailService';
+import { emitToProfile } from './socket';
 
 interface CreateNotificationDTO {
   recipientID: string;
@@ -33,7 +42,10 @@ export class NotificationService {
           : undefined,
       });
 
-      // 2. Lookup recipient profile across models for email dispatch
+      // 2. Push real-time alert to connected socket(s) for this profile
+      emitToProfile(payload.recipientID, 'notification:new', notification.toObject());
+
+      // 3. Lookup recipient profile across models for email dispatch
       const recipient = await findProfileByUserID(payload.recipientID);
 
       if (recipient?.email) {
@@ -72,7 +84,12 @@ export class NotificationService {
         : undefined,
     }));
 
-    await Notification.insertMany(docs);
+    const inserted = await Notification.insertMany(docs);
+
+    // Push real-time alert to each connected manager/admin/worker profile room
+    for (const doc of inserted) {
+      emitToProfile(doc.recipientID, 'notification:new', doc.toObject());
+    }
 
     // Asynchronous background email dispatch
     for (const r of recipients) {

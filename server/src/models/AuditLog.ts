@@ -1,3 +1,12 @@
+/**
+ * @fileoverview Defines the AuditLog model for logging actions performed on resources in the system.
+ * @module models/AuditLog
+ * @author Thomas Z McMahon <tz19453n@pace.edu>
+ * @version 0.1
+ */
+
+
+
 import mongoose, { Schema, Types } from 'mongoose'
 
 export interface IAuditLog {
