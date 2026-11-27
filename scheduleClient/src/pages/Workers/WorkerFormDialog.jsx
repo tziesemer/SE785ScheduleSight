@@ -4,9 +4,9 @@
 
 import { useState } from "react";
 import {
-  Alert,
   Box,
   Button,
+  CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
@@ -14,10 +14,12 @@ import {
   MenuItem,
   TextField,
 } from "@mui/material";
+import { toast } from "react-toastify";
 
 import AppButton from "../../components/common/AppButton";
 import { createWorker, updateWorker } from "../../services/workerService";
 import { PROFICIENCY_OPTIONS, ACCOMMODATION_OPTIONS } from "../../constants/workerOptions";
+import { getErrorMessage } from "../../utils/getErrorMessage";
 
 const DESIGNATIONS = ["Full-time", "Part-time", "Volunteer"];
 
@@ -56,7 +58,6 @@ function WorkerFormDialog({ worker, onClose, onSaved }) {
 
   const [form, setForm] = useState(isEditing ? workerToForm(worker) : EMPTY_FORM);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState(null);
 
   // One change handler for every field.
   function handleChange(e) {
@@ -65,12 +66,10 @@ function WorkerFormDialog({ worker, onClose, onSaved }) {
   }
 
   async function handleSubmit() {
-    setError(null);
-
     const min = Number(form.weeklyMinHours);
     const max = Number(form.weeklyMaxHours);
     if (min > max) {
-      setError("Minimum weekly hours must not be higher than maximum weekly hours");
+      toast.error("Minimum weekly hours must not be higher than maximum weekly hours.")
       return;
     }
 
@@ -97,24 +96,23 @@ function WorkerFormDialog({ worker, onClose, onSaved }) {
         await createWorker(payload);
       }
 
+      toast.success(isEditing ? "Worker updated." : "Worker added.");
       onSaved(); // tell the parent page to close the dialog and reload the table
     } catch (err) {
       console.error(err);
-      setError("Couldn't save this worker. Please try again.");
+      setError(getErrorMessage(err, "Couldn't save this worker. Please try again."));
     } finally {
       setSaving(false);
     }
   }
 
   return (
-    <Dialog open onClose={onClose} fullWidth maxWidth="sm">
+    <Dialog open onClose={saving ? undefined : onClose} fullWidth maxWidth="sm">
       <DialogTitle sx={{ fontWeight: 700 }}>
         {isEditing ? "Edit Worker" : "Add Worker"}
       </DialogTitle>
 
       <DialogContent>
-        {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
-
         {/* Two-column grid of fields */}
         <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 2, mt: 1 }}>
           <TextField label="Full name" name="name" value={form.name} onChange={handleChange} required />
@@ -166,8 +164,8 @@ function WorkerFormDialog({ worker, onClose, onSaved }) {
         <Button onClick={onClose} color="inherit" disabled={saving}>
           Cancel
         </Button>
-        <AppButton onClick={handleSubmit} disabled={saving}>
-          {isEditing ? "Update" : "Create"}
+        <AppButton onClick={handleSubmit} disabled={saving} startIcon={saving ? <CircularProgress size={16} color="inherit" /> : null}>
+          {saving ? "Saving..." : isEditing ? "Update" : "Create"}
         </AppButton>
       </DialogActions>
     </Dialog>
