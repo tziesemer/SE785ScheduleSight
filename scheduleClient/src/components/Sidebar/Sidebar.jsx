@@ -3,9 +3,8 @@ import { useEffect, useState } from "react";
 import useAuthStore from "../../store/authStore";
 import { ROLES } from "../../utils/roles";
 import "./Sidebar.css";
-
+import { useNotifications } from "../../context/NotificationContext";
 import NotificationDrawer from "../Notifications/NotificationDrawer";
-import { getNotifications } from "../../services/notificationService";
 // One menu per role
 const MANAGER_MENU = [
 //   { title: "Today's Schedule", path: "/today" },
@@ -39,20 +38,8 @@ function Sidebar() {
     const logout = useAuthStore((state) => state.logout);
     const [showNotifications, setShowNotifications] = useState(false);
 
-    const [unreadCount, setUnreadCount] = useState(0);
+const { unreadCount } = useNotifications();
     const menuItems = account?.accountType === ROLES.WORKER ? WORKER_MENU : account?.accountType === ROLES.ADMIN ? ADMIN_MENU : MANAGER_MENU;
-    useEffect(() => {
-    loadNotificationCount();
-    }, []);
-
-    async function loadNotificationCount() {
-    try {
-        const data = await getNotifications();
-        setUnreadCount(data.unreadCount || 0);
-    } catch (error) {
-        console.error(error);
-    }
-    }
     const handleLogout = () => {
         logout(); // clears store and localStorage
         localStorage.removeItem(
@@ -97,7 +84,6 @@ function Sidebar() {
         <NotificationDrawer
           open={showNotifications}
           onClose={() => setShowNotifications(false)}
-          onNotificationsChanged={loadNotificationCount}
         />
       </aside>
     );
