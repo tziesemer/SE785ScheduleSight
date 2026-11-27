@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
+import { Alert, CircularProgress } from "@mui/material";
+import { toast } from "react-toastify";
 import Layout from "../../components/Layout/Layout";
+import PageLoader from "../../components/common/PageLoader";
 import "../../styles/workstations.css";
 import { FiEdit2, FiMenu } from "react-icons/fi";
 import {
@@ -9,9 +12,16 @@ import {
   deleteWorkstation,
   reorderWorkstations,
 } from "../../services/workstationService";
+import { getErrorMessage } from "../../utils/getErrorMessage";
 
 function Workstations() {
   const [workstations, setWorkstations] = useState([]);
+
+  // --- loading / error state ---
+  const [loading, setLoading] = useState(true); // page is fetching the list
+  const [error, setError] = useState(null); // the list failed to load
+  const [saving, setSaving] = useState(false); // Create / Update is running
+  const [reordering, setReordering] = useState(false); // a drag-and-drop save is running
 
   const [draggedId, setDraggedId] = useState(null);
   const [dragOverId, setDragOverId] = useState(null);
@@ -23,102 +33,85 @@ function Workstations() {
     name: "",
     categoryTags: "",
   });
-    const [isModalOpen, setIsModalOpen] =
-        useState(false);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+
+  const [reloadKey, setReloadKey] = useState(0);
+  const reload = () => setReloadKey((k) => k + 1);
+
   useEffect(() => {
-    loadWorkstations();
-  }, []);
-
-  const loadWorkstations = async () => {
-    try {
+    async function loadWorkstations() {
+      setLoading(true);
+      setError(null);
+      try {
         const data = await getWorkstations();
-
-        const sorted = [...data].sort((a, b) => a.priorityOrder -b.priorityOrder);
-
+        const sorted = [...data].sort((a, b) => a.priorityOrder - b.priorityOrder);
         setWorkstations(sorted);
-    } catch (error) {
-      console.error(error);
+      } catch (err) {
+        console.error(err);
+        setError(getErrorMessage(err, "Couldn't load workstations."));
+      } finally {
+        setLoading(false);
+      }
+    }
+    loadWorkstations();
+  }, [reloadKey]);
+
+  const resetForm = () => {
+    setEditingId(null);
+    setFormData({
+      name: "",
+      categoryTags: "",
+    });
+  };
+
+  const handleSubmit = async () => {
+    if (!formData.name.trim()) {
+      toast.error("Please enter a workstation name.");
+      return;
+    }
+
+    const existing = workstations.find((ws) => ws._id === editingId);
+    const priority = editingId ? existing?.priorityOrder : workstations.length + 1;
+
+    const payload = {
+      name: formData.name.trim(),
+      priorityOrder: priority,
+      categoryTags: formData.categoryTags
+        .split(",")
+        .map((tag) => tag.trim())
+        .filter(Boolean),
+    };
+
+    setSaving(true);
+    try {
+      if (editingId) {
+        await updateWorkstation(editingId, payload);
+      } else {
+        await createWorkstation(payload);
+      }
+
+      toast.success(editingId ? "Workstation updated." : "Workstation added.");
+      setIsModalOpen(false);
+      resetForm();
+      reload();
+    } catch (err) {
+      console.error(err);
+      toast.error(getErrorMessage(err, "Couldn't save this workstation. Please try again."));
+    } finally {
+      setSaving(false);
     }
   };
 
-    const resetForm = () => {
+  const handleEdit = (workstation) => {
+    setEditingId(workstation._id);
+    setFormData({
+      name: workstation.name || "",
+      categoryTags: workstation.categoryTags?.join(", ") || "",
+    });
+    setIsModalOpen(true);
+  };
 
-        setEditingId(null);
-
-        setFormData({
-            name: "",
-            categoryTags: "",
-        });
-    };
-    const handleSubmit =
-        async () => {
-            const existing = workstations.find((ws) => ws._id === editingId);
-
-            const priority = editingId ? existing?.priorityOrder : workstations.length + 1;
-
-            const payload = {
-                name: formData.name,
-
-                priorityOrder: priority,
-
-                categoryTags:
-                    formData.categoryTags
-                        .split(",")
-                        .map((tag) =>
-                            tag.trim()
-                        )
-                        .filter(Boolean),
-            };
-
-            try {
-
-                if (editingId) {
-
-                    await updateWorkstation(
-                        editingId,
-                        payload
-                    );
-
-                } else {
-
-                    await createWorkstation(
-                        payload
-                    );
-
-                }
-
-                setIsModalOpen(false);
-
-                resetForm();
-
-                loadWorkstations();
-
-            } catch (error) {
-
-                console.error(error);
-
-            }
-        };
-
-    const handleEdit = (
-        workstation
-    ) => {
-
-        setEditingId(
-            workstation._id
-        );
-
-        setFormData({
-            name:
-                workstation.name || "",
-
-            categoryTags:
-                workstation.categoryTags?.join(", ")
-                || "",
-        });
-        setIsModalOpen(true);
-    };
-
+  // NOTE: no Delete button is rendered yet, so nothing calls this right now.
   const handleDelete = async (id) => {
     if (!window.confirm("Delete workstation?")) {
       return;
@@ -126,10 +119,11 @@ function Workstations() {
 
     try {
       await deleteWorkstation(id);
-
-      loadWorkstations();
-    } catch (error) {
-      console.error(error);
+      toast.success("Workstation deleted.");
+      reload();
+    } catch (err) {
+      console.error(err);
+      toast.error(getErrorMessage(err, "Couldn't delete workstation. Please try again."));
     }
   };
 
@@ -137,8 +131,8 @@ function Workstations() {
     item.name?.toLowerCase().includes(search.toLowerCase()),
   );
 
-  // Only allow dragging when no search is active.
-  const canDrag = search.trim() === "";
+  // Only allow dragging when no search is active AND no reorder is still saving.
+  const canDrag = search.trim() === "" && !reordering;
 
   const handleDragStart = (e, id) => {
     setDraggedId(id);
@@ -157,8 +151,6 @@ function Workstations() {
     setDragOverId(null);
   };
 
-  // Pure helper: returns a NEW array with the item at `fromIndex` moved to `toIndex`.
-  // Keeping this separate from React makes it easy to test in your head (or in the console).
   //   moveItem(["A","B","C","D"], 0, 2)  ->  ["B","C","A","D"]
   const moveItem = (list, fromIndex, toIndex) => {
     const copy = [...list];
@@ -181,8 +173,8 @@ function Workstations() {
     const reordered = moveItem(workstations, fromIndex, toIndex);
 
     const renumbered = reordered.map((ws, index) => ({
-        ...ws,
-        priorityOrder: index + 1,
+      ...ws,
+      priorityOrder: index + 1,
     }));
 
     // Keep a copy of the old order in case the server call fails.
@@ -192,11 +184,16 @@ function Workstations() {
     setWorkstations(renumbered);
     handleDragEnd();
 
+    setReordering(true);
     try {
       await reorderWorkstations(renumbered.map((ws) => ws._id));
-    } catch (error) {
-      console.error(error);
+      toast.success("Priority order saved.");
+    } catch (err) {
+      console.error(err);
       setWorkstations(previous);
+      toast.error(getErrorMessage(err, "Couldn't save the new order. It has been put back."));
+    } finally {
+      setReordering(false);
     }
   };
 
@@ -227,6 +224,11 @@ function Workstations() {
                 </button>
 
             </div>
+
+            {loading && <PageLoader />}
+            {!loading && error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+
+            {!loading && !error && (
 
             <div className="table-card">
 
@@ -297,11 +299,21 @@ function Workstations() {
                             )
                         )}
 
+                        {filteredWorkstations.length === 0 && (
+                            <tr>
+                                <td colSpan={5} style={{ textAlign: "center" }}>
+                                    No workstations yet. Click "+ Add Workstation" to create one.
+                                </td>
+                            </tr>
+                        )}
+
                     </tbody>
 
                 </table>
 
             </div>
+            )}
+
             {
                 isModalOpen && (
 
@@ -362,6 +374,7 @@ function Workstations() {
 
                                 <button
                                     className="cancel-btn"
+                                    disabled={saving}
                                     onClick={() => {
                                         setIsModalOpen(false);
                                         resetForm();
@@ -373,12 +386,15 @@ function Workstations() {
                                 <button
                                     className="add-btn"
                                     onClick={handleSubmit}
+                                    disabled={saving}
+                                    style={{ display: "inline-flex", alignItems: "center", gap: 8 }}
                                 >
-                                    {
-                                        editingId
+                                    {saving && <CircularProgress size={16} color="inherit" />}
+                                    {saving
+                                        ? "Saving..."
+                                        : editingId
                                             ? "Update"
-                                            : "Create"
-                                    }
+                                            : "Create"}
                                 </button>
 
                             </div>

@@ -169,3 +169,9 @@
 .workstation-table tr.drag-over td {
     border-top: 2px solid #e57d47;
 }
+
+.add-btn:disabled,
+.cancel-btn:disabled {
+    opacity: .6;
+    cursor:not-allowed;
+}
