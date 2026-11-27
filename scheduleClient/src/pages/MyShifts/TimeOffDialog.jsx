@@ -3,8 +3,8 @@
 
 import { useState } from "react";
 import {
-    Alert,
     Button,
+    CircularProgress,
     Dialog,
     DialogActions,
     DialogContent,
@@ -12,10 +12,12 @@ import {
     TextField,
     Typography,
 } from "@mui/material";
+import { toast } from "react-toastify";
 
 import AppButton from "../../components/common/AppButton";
 import { submitTimeOffRequest } from "../../services/requestService";
 import { formatShiftWhen } from "./shiftFormat";
+import { getErrorMessage } from "../../utils/getErrorMessage";
 
 const MAX_REASON_LENGTH = 300;
 
@@ -24,10 +26,8 @@ const MAX_REASON_LENGTH = 300;
 function TimeOffDialog({ assignment, onClose, onSaved }) {
     const [reason, setReason] = useState("");
     const [saving, setSaving] = useState(false);
-    const [error, setError] = useState(null);
 
     async function handleSubmit() {
-        setError(null);
         setSaving(true);
         try {
             await submitTimeOffRequest({
@@ -36,9 +36,11 @@ function TimeOffDialog({ assignment, onClose, onSaved }) {
                 assignmentId: assignment.assignmentId,
                 reason: reason.trim(),
             });
+            toast.success("Drop request sent to your manager.");
             onSaved();
         } catch (err) {
-            setError(err.response?.data?.message ?? "Couldn't submit the request. Please try again.");
+            console.error(err);
+            setError(getErrorMessage(err, "Couldn't submit the request. Please try again."));
         } finally {
             setSaving(false);
         }
@@ -56,8 +58,6 @@ function TimeOffDialog({ assignment, onClose, onSaved }) {
                     </Typography>
                 )}
 
-                {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
-
                 <TextField
                     label="Reason (optional)"
                     placeholder="e.g. Doctor appointment"
@@ -72,7 +72,7 @@ function TimeOffDialog({ assignment, onClose, onSaved }) {
 
             <DialogActions sx={{ px: 3, pb: 2 }}>
                 <Button onClick={onClose} disabled={saving}>Cancel</Button>
-                <AppButton onClick={handleSubmit} disabled={saving}>
+                <AppButton onClick={handleSubmit} disabled={saving} startIcon={saving ? <CircularProgress size={16} color="inherit" /> : null}>
                     {saving ? "Submitting..." : "Submit request"}
                 </AppButton>
             </DialogActions>
