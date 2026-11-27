@@ -1,6 +1,6 @@
 // Manager/Admin page: review shift trades and time-off requests.
 
-import { use, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import {
     Alert,
     Box,
@@ -28,9 +28,11 @@ import { toast } from "react-toastify";
 
 import Layout from "../../components/Layout/Layout";
 import AppButton from "../../components/common/AppButton";
+import PageLoader from "../../components/common/PageLoader";
 import SlotText from "../../components/requests/SlotText";
 import { getRequests, reviewRequest } from "../../services/requestService";
 import { describeRequest, loadShiftsForRequests, workerName } from "../../utils/requestDetails";
+import { getErrorMessage } from "../../utils/getErrorMessage";
 
 // Each tab maps to one backend status
 const TABS = [
@@ -75,7 +77,8 @@ function Requests() {
                 setRequests(data);
                 setShiftsById(shifts);
             } catch (err) {
-                if (!cancelled) setError(err.response?.data?.message ?? "Couldn't load requests.");
+                console.error(err);
+                if (!cancelled) setError(getErrorMessage(err, "Couldn't load requests."));
             } finally {
                 if (!cancelled) setLoading(false);
             }
@@ -94,7 +97,8 @@ function Requests() {
             setDeclineNote("");
             reload();
         } catch (err) {
-            toast.error(err.response?.data?.message ?? "Couldn't save your decision.");
+            console.error(err);
+            toast.error(getErrorMessage(err, "Couldn't save your decision."));
         } finally {
             setBusyId(null);
         }
@@ -127,8 +131,8 @@ function Requests() {
                     </TextField>
                 </Box>
 
-                {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
-                {loading && <CircularProgress />}
+                {loading && <PageLoader />}
+                {!loading && error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
 
                 {!loading && !error && (
                     <TableContainer component={Paper} sx={{ p: 2.5 }}>
@@ -199,7 +203,7 @@ function Requests() {
                                                         <Button color="error" disabled={busy} onClick={() => openDecline(request)} sx={{ mr: 1 }}>
                                                             Decline
                                                         </Button>
-                                                        <AppButton disabled={busy} onClick={() => review(request, "approve")}>
+                                                        <AppButton disabled={busy} onClick={() => review(request, "approve")} startIcon={busy ? <CircularProgress size={16} color="inherit" /> : null}>
                                                             {busy ? "Saving..." : "Approve"}
                                                         </AppButton>
                                                     </>
@@ -233,7 +237,7 @@ function Requests() {
                 </DialogContent>
                 <DialogActions sx={{ px: 3, pb: 2 }}>
                     <Button onClick={() => setDeclining(null)} disabled={Boolean(busyId)}>Cancel</Button>
-                    <AppButton color="error" disabled={Boolean(busyId)} onClick={() => review(declining, "reject", declineNote.trim())}>
+                    <AppButton color="error" disabled={Boolean(busyId)} onClick={() => review(declining, "reject", declineNote.trim())} startIcon={busyId ? <CircularProgress size={16} color="inherit" /> : null}>
                         {busyId ? "Declining..." : "Decline request"}
                     </AppButton>
                 </DialogActions>

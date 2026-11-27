@@ -3,50 +3,45 @@ import Layout from "../../components/Layout/Layout";
 import { getShifts } from "../../services/shiftService";
 import "./DailySchedule.css";
 import dayjs from "dayjs";
-import {
-  Alert,
-  Box,
-  Chip,
-  CircularProgress,
-  Paper,
-  Snackbar,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
-  Typography,
-} from "@mui/material";
+import { Alert, Box, Typography, } from "@mui/material";
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
 import { DatePicker } from "@mui/x-date-pickers/DatePicker";
+
+import PageLoader from "../../components/common/PageLoader";
+import { getErrorMessage } from "../../utils/getErrorMessage";
+
 function DailySchedule() {
   const [shifts, setShifts] = useState([]);
   const [loading, setLoading] = useState(true);
-const [selectedDate, setSelectedDate] = useState(dayjs());
+  const [error, setError] = useState(null);
+  const [selectedDate, setSelectedDate] = useState(dayjs());
+
   useEffect(() => {
-    loadSchedule();
-  }, [selectedDate]);
+    let cancelled = false;
 
-  async function loadSchedule() {
-    try {
-const start = selectedDate.startOf("day").toDate();
+    async function loadSchedule() {
+      setLoading(true);
+      setError(null);
+      try {
+        const start = selectedDate.startOf("day").toDate();
+        const end = selectedDate.endOf("day").toDate();
 
-const end = selectedDate.endOf("day").toDate();
-
-      start.setHours(0, 0, 0, 0);
-
-      end.setHours(23, 59, 59, 999);
-
-      const response = await getShifts(start.toISOString(), end.toISOString());
-        setLoading(false);
-      setShifts(response || []);
-    } catch (error) {
-      console.error(error);
-      setLoading(false);
+        const response = await getShifts(start.toISOString(), end.toISOString());
+        if (!cancelled) setShifts(response || []);
+      } catch (err) {
+        console.error(err);
+        if (!cancelled) setError(getErrorMessage(err, "Couldn't load the schedule for this day."));
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
     }
-  }
+    loadSchedule();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedDate]);
 
   return (
     <Layout>
@@ -88,11 +83,12 @@ const end = selectedDate.endOf("day").toDate();
           </Box>
         </div>
 
-        {loading && <p>Loading...</p>}
-        {!loading && shifts.length === 0 && (
+        {loading && <PageLoader />}
+        {!loading && error && <Alert severity="error">{error}</Alert>}
+        {!loading && !error && shifts.length === 0 && (
           <Alert severity="info">No shifts scheduled for this day.</Alert>
         )}
-        {!loading &&
+        {!loading && !error &&
           shifts.map((shift) => (
             <div key={shift._id} className="shift-block">
               <h2>{shift.name}</h2>
