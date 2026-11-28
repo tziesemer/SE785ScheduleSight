@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import {
+  Alert,
   Box,
   CircularProgress,
   IconButton,
@@ -15,11 +16,14 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
+import { toast } from "react-toastify";
 
 import { FiEdit2, FiTrash2 } from "react-icons/fi";
 
 import Layout from "../../components/Layout/Layout";
 import AppButton from "../../components/common/AppButton";
+import PageLoader from "../../components/common/PageLoader";
+import { getErrorMessage } from "../../utils/getErrorMessage";
 
 import { getManagers, deleteManager } from "../../services/managerService";
 
@@ -27,29 +31,29 @@ import ManagerFormDialog from "./ManagerFormDialog";
 
 function Managers() {
   const [managers, setManagers] = useState([]);
-
   const [search, setSearch] = useState("");
-
   const [loading, setLoading] = useState(true);
-
+  const [error, setError] = useState(null);
+  const [deletingId, setDeletingId] = useState(null);
   const [dialogOpen, setDialogOpen] = useState(false);
-
   const [editingManager, setEditingManager] = useState(null);
-
   const [reloadKey, setReloadKey] = useState(0);
 
   const reload = () => setReloadKey((k) => k + 1);
 
   useEffect(() => {
     async function load() {
+      setLoading(true);
+      setError(null);
       try {
-        setLoading(true);
-
         const data = await getManagers({
           search,
         });
 
         setManagers(data);
+      } catch (err) {
+        console.error(err);
+        setError(getErrorMessage(err, "Couldn't load managers."));
       } finally {
         setLoading(false);
       }
@@ -63,9 +67,17 @@ function Managers() {
       return;
     }
 
-    await deleteManager(manager._id);
-
-    reload();
+    setDeletingId(manager._id);
+    try {
+      await deleteManager(manager._id);
+      toast.success(`${manager.name} deactivated.`);
+      reload();
+    } catch (err) {
+      console.error(err);
+      toast.error(getErrorMessage(err, "Couldn't deactivate manager. Please try again."));
+    } finally {
+      setDeletingId(null);
+    }
   }
 
   return (
@@ -110,9 +122,10 @@ function Managers() {
           }}
         />
 
-        {loading && <CircularProgress />}
+        {loading && <PageLoader />}
+        {!loading && error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
 
-        {!loading && (
+        {!loading && !error && (
           <TableContainer component={Paper}>
             <Table>
               <TableHead>
@@ -150,16 +163,27 @@ function Managers() {
                       </Tooltip>
 
                       <Tooltip title="Deactivate">
-                        <IconButton
-                          color="error"
-                          onClick={() => handleDelete(manager)}
-                        >
-                          <FiTrash2 />
-                        </IconButton>
+                        <span>
+                          <IconButton
+                            color="error"
+                            disabled={deletingId === manager._id}
+                            onClick={() => handleDelete(manager)}
+                          >
+                            {deletingId === manager._id ? <CircularProgress size={18} /> : <FiTrash2 />}
+                          </IconButton>
+                        </span>
                       </Tooltip>
                     </TableCell>
                   </TableRow>
                 ))}
+
+                {managers.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={4} align="center">
+                      No managers match this search.
+                    </TableCell>
+                  </TableRow>
+                )}
               </TableBody>
             </Table>
           </TableContainer>

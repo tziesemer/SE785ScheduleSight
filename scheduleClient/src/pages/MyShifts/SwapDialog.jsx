@@ -16,8 +16,10 @@ import {
     TextField,
     Typography,
 } from "@mui/material";
+import { toast } from "react-toastify";
 
 import AppButton from "../../components/common/AppButton";
+import PageLoader from "../../components/common/PageLoader";
 import {
     getEligiblePeers,
     getMyUpcomingShifts,
@@ -25,6 +27,7 @@ import {
 } from "../../services/requestService";
 import { formatShiftWhen } from "./shiftFormat";
 import { getTradableShifts } from "./tradeEligibility";
+import { getErrorMessage } from "../../utils/getErrorMessage";
 
 const MAX_REASON_LENGTH = 300;
 
@@ -42,7 +45,7 @@ function SwapDialog({ assignment, myAssignments, onClose, onSaved }) {
     // Step 3: reason + submit
     const [reason, setReason] = useState("");
     const [saving, setSaving] = useState(false);
-    const [error, setError] = useState(null);
+    const [loadError, setLoadError] = useState(null);
 
     // load ALL coworkers' schedules
     useEffect(() => {
@@ -50,7 +53,7 @@ function SwapDialog({ assignment, myAssignments, onClose, onSaved }) {
 
         async function loadOptions() {
             setLoadingOptions(true);
-            setError(null);
+            setLoadError(null);
 
             try {
                 const peers = await getEligiblePeers();
@@ -70,7 +73,8 @@ function SwapDialog({ assignment, myAssignments, onClose, onSaved }) {
 
                 setOptions(results.filter((option) => option.tradableShifts.length > 0));
             } catch (err) {
-                setError(err.response?.data?.message ?? "Couldn't load coworkers.");
+                console.error(err);
+                setError(getErrorMessage(err, "Couldn't load coworkers."));
             } finally {
                 setLoadingOptions(false);
             }
@@ -88,7 +92,6 @@ function SwapDialog({ assignment, myAssignments, onClose, onSaved }) {
     }
 
     async function handleSubmit() {
-        setError(null);
         setSaving(true);
         try {
             const target = peerAssignments.find((a) => a.assignmentId === targetAssignmentId);
@@ -108,9 +111,11 @@ function SwapDialog({ assignment, myAssignments, onClose, onSaved }) {
                 reason: reason.trim(),
             });
 
+            toast.success("Trade offer sent. Waiting for coworker.");
             onSaved();
         } catch (err) {
-            setError(err.response?.data?.message ?? "Couldn't send the trade offer. Please try again.");
+            console.error(err);
+            toast.error(getErrorMessage(err, "Couldn't send the trade offer. Please try again."));
         } finally {
             setSaving(false);
         }
@@ -131,12 +136,12 @@ function SwapDialog({ assignment, myAssignments, onClose, onSaved }) {
                     </Typography>
                 )}
 
-                {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+                {loadError && <Alert severity="error" sx={{ mb: 2 }}>{loadError}</Alert>}
 
                 {/* Step 1: pick a coworker */}
-                {loadingOptions && <CircularProgress size={24} sx={{ mb: 2 }} />}
+                {loadingOptions && <PageLoader minHeight={80} />}
 
-                {!loadingOptions && options.length === 0 && (
+                {!loadingOptions && !loadError && options.length === 0 && (
                     <Typography color="textSecondary" sx={{ mb: 2 }}>
                         None of your coworkers have shifts you can trade for right now.
                     </Typography>
@@ -189,7 +194,7 @@ function SwapDialog({ assignment, myAssignments, onClose, onSaved }) {
 
             <DialogActions sx={{ px: 3, pb: 2 }}>
                 <Button onClick={onClose} disabled={saving}>Cancel</Button>
-                <AppButton onClick={handleSubmit} disabled={!canSubmit}>
+                <AppButton onClick={handleSubmit} disabled={!canSubmit} startIcon={saving ? <CircularProgress size={16} color="inherit" /> : null}>
                     {saving ? "Sending..." : "Send trade offer"}
                 </AppButton>
             </DialogActions>

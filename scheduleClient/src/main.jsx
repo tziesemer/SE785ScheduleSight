@@ -11,7 +11,15 @@ ReactDOM.createRoot(
   <React.StrictMode>
     <ThemeProvider theme={theme}>
       <App />
-      <ToastContainer />
+      <ToastContainer
+        position="top-right"
+        autoClose={4000}
+        newestOnTop
+        closeOnClick
+        pauseOnHover
+        pauseOnFocusLoss={false}
+        limit={3}
+      />
     </ThemeProvider>
   </React.StrictMode>
 );

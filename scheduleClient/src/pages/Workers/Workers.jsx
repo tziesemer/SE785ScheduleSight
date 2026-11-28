@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
+  Alert,
   Box,
   Chip,
   CircularProgress,
@@ -21,12 +22,15 @@ import {
   Typography,
 } from "@mui/material";
 import { FiEdit2, FiTrash2 } from "react-icons/fi"; // same icon set as Workstations
+import { toast } from "react-toastify";
 
 import Layout from "../../components/Layout/Layout";
 import AppButton from "../../components/common/AppButton";
+import PageLoader from "../../components/common/PageLoader";
 import WorkerFormDialog from "./WorkerFormDialog";
 import { getWorkers, deleteWorker } from "../../services/workerService";
 import { getHoursStatus } from "../../utils/workerHours";
+import { getErrorMessage } from "../../utils/getErrorMessage";
 
 const DESIGNATIONS = ["Full-time", "Part-time", "Volunteer"];
 
@@ -39,6 +43,7 @@ function Workers() {
   const [error, setError] = useState(null);
   const [search, setSearch] = useState("");
   const [designation, setDesignation] = useState("");
+  const [deletingId, setDeletingId] = useState(null);
 
   // Bumping this number forces the useEffect below to run again,
   // which re-fetches the list after an add / edit / delete.
@@ -59,7 +64,7 @@ function Workers() {
         setWorkers(data);
       } catch (err) {
         console.error(err);
-        setError("Couldn't load workers.");
+        setError(getErrorMessage(err, "Couldn't load workers."));
       } finally {
         setLoading(false);
       }
@@ -85,12 +90,16 @@ function Workers() {
       return;
     }
 
+    setDeletingId(worker._id);
     try {
       await deleteWorker(worker._id);
+      toast.success(`${worker.name} deleted.`);
       reload();
     } catch (err) {
       console.error(err);
-      setError("Couldn't delete worker.");
+      toast.error(getErrorMessage(err, "Couldn't delete worker. Please try again."));
+    } finally {
+      setDeletingId(null);
     }
   }
 
@@ -136,10 +145,10 @@ function Workers() {
         </Box>
 
         {/* --- results --- */}
-        {loading && <CircularProgress />}
-        {error && <Typography color="error" sx={{ mb: 2 }}>{error}</Typography>}
+        {loading && <PageLoader />}
+        {!loading && error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
 
-        {!loading && (
+        {!loading && !error && (
           <TableContainer component={Paper} sx={{ p: 2.5 }}>
             <Table>
               <TableHead>
@@ -183,16 +192,14 @@ function Workers() {
                       </Tooltip>
 
                       <Tooltip title="Delete">
-                        <IconButton
-                          size="small"
-                          color="error"
-                          onClick={(e) => {
+                        <span onClick={(e) => e.stopPropagation()}>
+                          <IconButton size="small" color="error" disabled={deletingId === worker._id} onClick={(e) => {
                             e.stopPropagation();
                             handleDelete(worker);
-                          }}
-                        >
-                          <FiTrash2 />
-                        </IconButton>
+                          }}>
+                            {deletingId === worker._id ? <CircularProgress size={16} /> : <FiTrash2 />} 
+                          </IconButton>
+                        </span>
                       </Tooltip>
                     </TableCell>
                   </TableRow>

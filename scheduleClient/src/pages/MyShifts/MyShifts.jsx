@@ -7,7 +7,6 @@ import {
     Chip,
     CircularProgress,
     Paper,
-    Snackbar,
     Table,
     TableBody,
     TableCell,
@@ -20,6 +19,7 @@ import {
 
 import Layout from "../../components/Layout/Layout";
 import AppButton from "../../components/common/AppButton";
+import PageLoader from "../../components/common/PageLoader";
 import useAuthStore from "../../store/authStore";
 import { getMyRequests, getMyUpcomingShifts } from "../../services/requestService";
 import TimeOffDialog from "./TimeOffDialog";
@@ -27,6 +27,7 @@ import SwapDialog from "./SwapDialog";
 import IncomingTradeOffers from "./IncomingTradeOffers";
 import { idOf } from "../../utils/requestDetails";
 import { formatShiftWhen } from "./shiftFormat";
+import { getErrorMessage } from "../../utils/getErrorMessage";
 
 const STATUS_CHIP = {
     time_off: {
@@ -57,7 +58,6 @@ function MyShifts() {
     // The assignment whose dialog is open (null means no dialog is open)
     const [timeOffShift, setTimeOffShift] = useState(null);
     const [swapAssignment, setSwapAssignment] = useState(null);
-    const [toast, setToast] = useState(null);
 
     const [reloadKey, setReloadKey] = useState(0);
     const reload = () => setReloadKey((k) => k + 1);
@@ -77,7 +77,8 @@ function MyShifts() {
                 setSchedule(shiftData);
                 setRequests(requestData);
             } catch (err) {
-                setError(err.response?.data?.message ?? "Couldn't load your shifts.");
+                console.error(err);
+                setError(getErrorMessage(err, "Couldn't load your shifts."));
             } finally {
                 setLoading(false);
             }
@@ -98,18 +99,15 @@ function MyShifts() {
 
     function handleTimeOffSaved() {
         setTimeOffShift(null);
-        setToast("Drop request sent to your manager.");
         reload();
     }
 
-    function handleTradeResponded(message) {
-      setToast(message);
+    function handleTradeResponded() {
       reload();
     }
 
     function handleSwapSaved() {
         setSwapAssignment(null);
-        setToast("Trade offer sent. Waiting for your coworker to accept.");
         reload();
     }
 
@@ -163,7 +161,7 @@ function MyShifts() {
             </Box>
           )}
           {loading && <CircularProgress />}
-          {error && (
+          {!loading && error && (
             <Alert severity="error" sx={{ mb: 2 }}>
               {error}
             </Alert>
@@ -266,12 +264,6 @@ function MyShifts() {
           onSaved={handleSwapSaved}
         />
 
-        <Snackbar
-          open={toast !== null}
-          autoHideDuration={4000}
-          onClose={() => setToast(null)}
-          message={toast}
-        />
       </Layout>
     );
 }

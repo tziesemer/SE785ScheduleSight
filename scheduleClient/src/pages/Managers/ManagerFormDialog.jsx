@@ -1,4 +1,6 @@
 import {
+  Button,
+  CircularProgress,
   Dialog,
   DialogTitle,
   DialogContent,
@@ -7,10 +9,12 @@ import {
 } from "@mui/material";
 
 import { useState } from "react";
+import { toast } from "react-toastify";
 
 import AppButton from "../../components/common/AppButton";
 
 import { createManager, updateManager } from "../../services/managerService";
+import { getErrorMessage } from "../../utils/getErrorMessage";
 
 function ManagerFormDialog({ manager, onClose, onSaved }) {
   const [formData, setFormData] = useState({
@@ -20,8 +24,10 @@ function ManagerFormDialog({ manager, onClose, onSaved }) {
 
     username: manager?.username || "",
   });
+  const [saving, setSaving] = useState(false);
 
   async function handleSave() {
+    setSaving(true);
     try {
       if (manager) {
         await updateManager(manager._id, {
@@ -33,14 +39,18 @@ function ManagerFormDialog({ manager, onClose, onSaved }) {
         await createManager(formData);
       }
 
+      toast.success(manager ? "Manager updated." : "Manager added.");
       onSaved();
-    } catch (error) {
-      console.error(error);
+    } catch (err) {
+      console.error(err);
+      toast.error(getErrorMessage(err, "Couldn't save this manager. Please try again."));
+    } finally {
+      setSaving(false);
     }
   }
 
   return (
-    <Dialog open onClose={onClose} maxWidth="sm" fullWidth>
+    <Dialog open onClose={saving ? undefined : onClose} maxWidth="sm" fullWidth>
       <DialogTitle>{manager ? "Edit Manager" : "Add Manager"}</DialogTitle>
 
       <DialogContent>
@@ -87,11 +97,17 @@ function ManagerFormDialog({ manager, onClose, onSaved }) {
       </DialogContent>
 
       <DialogActions>
-        <AppButton variant="secondary" onClick={onClose}>
+        <Button onClick={onClose} color="inherit" disabled={saving}>
           Cancel
-        </AppButton>
+        </Button>
 
-        <AppButton onClick={handleSave}>Save</AppButton>
+        <AppButton
+          onClick={handleSave}
+          disabled={saving}
+          startIcon={saving ? <CircularProgress size={16} color="inherit" /> : null}
+        >
+          {saving ? "Saving..." : "Save"}
+        </AppButton>
       </DialogActions>
     </Dialog>
   );

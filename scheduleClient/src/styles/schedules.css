@@ -415,3 +415,9 @@
     background: #fee2e2;
     color: #991b1b;
 }
+
+.primary-btn:disabled,
+.secondary-btn:disabled {
+  opacity: .6;
+  cursor: not-allowed;
+}
