@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
-import { useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
+import { Alert, Box, Button, CircularProgress } from "@mui/material";
 import "../../styles/schedules.css";
 import {
   getShiftById,
@@ -12,56 +13,134 @@ import {
 } from "../../services/shiftService";
 import { getWorkstations } from "../../services/workstationService";
 import Layout from "../../components/Layout/Layout";
+import PageLoader from "../../components/common/PageLoader";
 import { toast } from "react-toastify";
 
 import { getWorkers } from "../../services/workerService";
+import { getErrorMessage } from "../../utils/getErrorMessage";
 import { FaTrashAlt } from "react-icons/fa";
+
+// Turns an ISO date string into the "YYYY-MM-DDTHH:mm" format that <input type="datetime-local"> expects (in the browser's local time).
+function formatForDateTimeLocal(dateString) {
+  const date = new Date(dateString);
+  const offset = date.getTimezoneOffset();
+  const localDate = new Date(date.getTime() - offset * 60000);
+  return localDate.toISOString().slice(0, 16);
+}
+
 function ShiftDetails() {
   const { id } = useParams();
+  const navigate = useNavigate();
 
+  // --- page data ---
   const [shift, setShift] = useState(null);
-
-  useEffect(() => {
-    loadShift();
-    loadWorkstations();
-    loadWorkers();
-  }, []);
-  const [showWorkstationModal, setShowWorkstationModal] = useState(false);
-
   const [workstations, setWorkstations] = useState([]);
-
-  const [selectedWorkstation, setSelectedWorkstation] = useState("");
-
-  const [requiredWorkers, setRequiredWorkers] = useState(1);
-  const [workstationStartTime, setWorkstationStartTime] = useState("");
-
-  const [workstationEndTime, setWorkstationEndTime] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [showAssignModal, setShowAssignModal] = useState(false);
-
   const [workers, setWorkers] = useState([]);
 
+  // --- page loading / error ---
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
+
+  // --- button loaders (one per action) ---
+  const [saving, setSaving] = useState(false); // Add Workstation modal
+  const [savingAssignment, setSavingAssignment] = useState(false); // Assign Worker modal
+  const [savingEdit, setSavingEdit] = useState(false); // Edit Shift modal
+  const [publishing, setPublishing] = useState(false); // Publish Shift button
+  const [removingId, setRemovingId] = useState(null); // which assignment's trash icon is working
+
+  // --- Add Workstation modal ---
+  const [showWorkstationModal, setShowWorkstationModal] = useState(false);
+  const [selectedWorkstation, setSelectedWorkstation] = useState("");
+  const [requiredWorkers, setRequiredWorkers] = useState(1);
+  const [workstationStartTime, setWorkstationStartTime] = useState("");
+  const [workstationEndTime, setWorkstationEndTime] = useState("");
+
+  // --- Assign Worker modal ---
+  const [showAssignModal, setShowAssignModal] = useState(false);
   const [selectedRequirement, setSelectedRequirement] = useState(null);
-
   const [selectedWorker, setSelectedWorker] = useState("");
-
   const [breakMinutes, setBreakMinutes] = useState(30);
-
   const [notes, setNotes] = useState("");
-  const [showEditModal, setShowEditModal] = useState(false);
 
+  // --- Edit Shift modal ---
+  const [showEditModal, setShowEditModal] = useState(false);
   const [editShift, setEditShift] = useState({
     name: "",
     startsAt: "",
     endsAt: "",
     status: "draft",
   });
-    const canPublish =
-      shift?.workstationAssignments?.length > 0 &&
-      shift.workstationAssignments.every(
-        (ws) => ws.assignments.length >= ws.requiredWorkers,
-      );
-  const [savingAssignment, setSavingAssignment] = useState(false);
+
+  // --- first load (and again if the :id in the URL changes) ---
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadPage() {
+      setLoading(true);
+      setLoadError(null);
+      try {
+        const data = await getShiftById(id);
+        if (!cancelled) setShift(data);
+      } catch (err) {
+        console.error(err);
+        if (!cancelled) {
+          setLoadError(
+            err.response?.status === 404
+              ? "Shift not found."
+              : getErrorMessage(err, "Couldn't load this shift."),
+          );
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+
+    async function loadWorkstationOptions() {
+      try {
+        const data = await getWorkstations();
+        if (!cancelled) setWorkstations(data || []);
+      } catch (err) {
+        console.error(err);
+        if (!cancelled) toast.error(getErrorMessage(err, "Couldn't load the workstation list."));
+      }
+    }
+
+    async function loadWorkerOptions() {
+      try {
+        const data = await getWorkers();
+        if (!cancelled) setWorkers(data || []);
+      } catch (err) {
+        console.error(err);
+        if (!cancelled) toast.error(getErrorMessage(err, "Couldn't load the worker list."));
+      }
+    }
+
+    loadPage();
+    loadWorkstationOptions();
+    loadWorkerOptions();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [id]);
+
+  async function refreshShift() {
+    try {
+      const data = await getShiftById(id);
+      setShift(data);
+    } catch (err) {
+      console.error(err);
+      toast.error(getErrorMessage(err, "Saved, but couldn't refresh the page. Try reloading."));
+    }
+  }
+
+  // --- numbers for the summary cards ---
+  const canPublish =
+    shift?.workstationAssignments?.length > 0 &&
+    shift.workstationAssignments.every(
+      (ws) => ws.assignments.length >= ws.requiredWorkers,
+    );
+
   const totalRequired =
     shift?.workstationAssignments?.reduce(
       (sum, ws) => sum + ws.requiredWorkers,
@@ -73,169 +152,149 @@ function ShiftDetails() {
       (sum, ws) => sum + ws.assignments.length,
       0,
     ) || 0;
-  async function loadWorkers() {
-    try {
-      const response = await getWorkers();
-      setWorkers(response || []);
-    } catch (error) {
-      console.error(error);
-    }
-  }
 
-  async function loadShift() {
-    try {
-      const data = await getShiftById(id);
-
-      setShift(data);
-    } catch (error) {
-      console.error(error);
-    }
-  }
+  // --- handlers ---
   async function handleAssignWorker() {
-    try {
-      setSavingAssignment(true);
+    if (!selectedWorker) {
+      toast.error("Please choose a worker.");
+      return;
+    }
 
+    setSavingAssignment(true);
+    try {
       await assignWorker(shift._id, selectedRequirement._id, {
         workerId: selectedWorker,
-
         startsAt: selectedRequirement.startsAt,
-
         endsAt: selectedRequirement.endsAt,
-
         breakMinutes: Number(breakMinutes),
-
         notes,
       });
 
-      toast.success("Worker assigned successfully");
-
-      await loadShift();
-
+      toast.success("Worker assigned.");
       setShowAssignModal(false);
-
       setSelectedWorker("");
-
       setNotes("");
-
       setBreakMinutes(30);
-    } catch (error) {
-      console.error(error);
-
-      toast.error(error?.response?.data?.message || "Assignment failed");
+      await refreshShift();
+    } catch (err) {
+      console.error(err);
+      toast.error(getErrorMessage(err, "Couldn't assign this worker. Please try again."));
     } finally {
       setSavingAssignment(false);
     }
   }
+
   function openEditShiftModal() {
     setEditShift({
       name: shift.name,
-
       startsAt: formatForDateTimeLocal(shift.startsAt),
-
       endsAt: formatForDateTimeLocal(shift.endsAt),
-
       status: shift.status,
     });
-
     setShowEditModal(true);
   }
+
   async function handleUpdateShift() {
+    setSavingEdit(true);
     try {
       await updateShift(shift._id, {
         name: editShift.name,
-
         startsAt: new Date(editShift.startsAt).toISOString(),
-
         endsAt: new Date(editShift.endsAt).toISOString(),
-
         status: editShift.status,
       });
 
-      toast.success("Shift updated successfully");
-
-      await loadShift();
-
+      toast.success("Shift updated.");
       setShowEditModal(false);
-    } catch (error) {
-      console.error(error);
-
-      toast.error(error?.response?.data?.message || "Failed to update shift");
+      await refreshShift();
+    } catch (err) {
+      console.error(err);
+      toast.error(getErrorMessage(err, "Couldn't update this shift. Please try again."));
+    } finally {
+      setSavingEdit(false);
     }
   }
+
   async function handleAddWorkstation() {
+    if (!selectedWorkstation) {
+      toast.error("Please choose a workstation.");
+      return;
+    }
+
+    setSaving(true);
     try {
       await addWorkstationRequirement(shift._id, {
         workstationId: selectedWorkstation,
-
         requiredWorkers: Number(requiredWorkers),
-
         startsAt: new Date(workstationStartTime).toISOString(),
-
         endsAt: new Date(workstationEndTime).toISOString(),
       });
-      toast.success("Workstation added successfully");
-      await loadShift();
 
+      toast.success("Workstation added.");
       setSelectedWorkstation("");
       setRequiredWorkers(1);
-
       setWorkstationStartTime("");
-
       setWorkstationEndTime("");
-
       setShowWorkstationModal(false);
-    } catch (error) {
-      console.error(error);
-      toast.error("Failed to add workstation");
+      await refreshShift();
+    } catch (err) {
+      console.error(err);
+      toast.error(getErrorMessage(err, "Couldn't add this workstation. Please try again."));
     } finally {
       setSaving(false);
     }
   }
-  const formatForDateTimeLocal = (dateString) => {
-    const date = new Date(dateString);
 
-    const offset = date.getTimezoneOffset();
-
-    const localDate = new Date(date.getTime() - offset * 60000);
-
-    return localDate.toISOString().slice(0, 16);
-  };
-  if (!shift) {
-    return <div>Loading...</div>;
-  }
-  async function loadWorkstations() {
-    try {
-      const data = await getWorkstations();
-
-      setWorkstations(data);
-    } catch (error) {
-      console.error(error);
-    }
-  }
   async function handleRemoveWorker(requirementId, assignmentId) {
+    setRemovingId(assignmentId);
     try {
       await removeAssignment(shift._id, requirementId, assignmentId);
-
-      toast.success("Worker removed");
-
-      await loadShift();
-    } catch (error) {
-      toast.error("Failed to remove worker");
+      toast.success("Worker removed.");
+      await refreshShift();
+    } catch (err) {
+      console.error(err);
+      toast.error(getErrorMessage(err, "Couldn't remove this worker. Please try again."));
+    } finally {
+      setRemovingId(null);
     }
   }
+
   async function handlePublishShift() {
+    setPublishing(true);
     try {
       await publishShift(shift._id);
-
-      toast.success("Shift published successfully");
-
-      await loadShift();
-    } catch (error) {
-      console.error(error);
-
-      toast.error(error?.response?.data?.message || "Failed to publish shift");
+      toast.success("Shift published.");
+      await refreshShift();
+    } catch (err) {
+      console.error(err);
+      toast.error(getErrorMessage(err, "Couldn't publish this shift. Please try again."));
+    } finally {
+      setPublishing(false);
     }
   }
+
+  // --- early returns: loading / error ---
+  if (loading) {
+    return (
+      <Layout>
+        <PageLoader />
+      </Layout>
+    );
+  }
+
+  if (loadError || !shift) {
+    return (
+      <Layout>
+        <Box sx={{ px: 5, py: 3, textAlign: "left" }}>
+          <Alert severity="error" sx={{ mb: 2 }}>
+            {loadError ?? "Shift not found."}
+          </Alert>
+          <Button onClick={() => navigate("/schedules")}>Back to Schedules</Button>
+        </Box>
+      </Layout>
+    );
+  }
+
   return (
     <Layout>
       <div className="shift-details-page">
@@ -289,7 +348,7 @@ function ShiftDetails() {
               gap: "10px",
             }}
           >
-            <button className="secondary-btn" onClick={openEditShiftModal}>
+            <button className="secondary-btn" onClick={openEditShiftModal} disabled={publishing}>
               Edit Shift
             </button>
 
@@ -308,13 +367,16 @@ function ShiftDetails() {
               <button
                 className="primary-btn"
                 onClick={handlePublishShift}
+                disabled={publishing}
+                style={{ display: "inline-flex", alignItems: "center", gap: 8 }}
                 title={
                   !canPublish
                     ? "All workstation requirements must be fully staffed before publishing."
                     : ""
                 }
               >
-                Publish Shift
+                {publishing && <CircularProgress size={16} color="inherit" />}
+                {publishing ? "Publishing..." : "Publish Shift"}
               </button>
             )}
           </div>
@@ -322,7 +384,7 @@ function ShiftDetails() {
 
         <div className="workstation-grid">
           {shift.workstationAssignments?.map((ws) => (
-            <div className="workstation-card">
+            <div className="workstation-card" key={ws._id}>
               <div className="workstation-header">
                 <div className="workstation-name">{ws.workstationId?.name}</div>
 
@@ -350,12 +412,18 @@ function ShiftDetails() {
                       <div className="worker-role">
                         {assignment.notes || "Assigned"}
                       </div>
-                      <FaTrashAlt
-                        className="remove-worker-icon"
-                        onClick={() =>
-                          handleRemoveWorker(ws._id, assignment._id)
-                        }
-                      />
+                      {removingId === assignment._id ? (
+                        <CircularProgress size={14} />
+                      ) : (
+                        <FaTrashAlt
+                          className="remove-worker-icon"
+                          onClick={() => {
+                            // Ignore clicks while another worker is being removed
+                            if (removingId) return;
+                            handleRemoveWorker(ws._id, assignment._id);
+                          }}
+                        />
+                      )}
                     </div>
                   ))
                 ) : (
@@ -440,7 +508,9 @@ function ShiftDetails() {
                   className="primary-btn"
                   disabled={saving}
                   onClick={handleAddWorkstation}
+                  style={{ display: "inline-flex", alignItems: "center", gap: 8 }}
                 >
+                  {saving && <CircularProgress size={16} color="inherit" />}
                   {saving ? "Saving..." : "Save"}
                 </button>
               </div>
@@ -501,7 +571,9 @@ function ShiftDetails() {
                   className="primary-btn"
                   disabled={savingAssignment}
                   onClick={handleAssignWorker}
+                  style={{ display: "inline-flex", alignItems: "center", gap: 8 }}
                 >
+                  {savingAssignment && <CircularProgress size={16} color="inherit" />}
                   {savingAssignment ? "Assigning..." : "Assign Worker"}
                 </button>
               </div>
@@ -588,8 +660,14 @@ function ShiftDetails() {
                   Cancel
                 </button>
 
-                <button className="primary-btn" onClick={handleUpdateShift}>
-                  Save
+                <button
+                  className="primary-btn"
+                  disabled={savingEdit}
+                  onClick={handleUpdateShift}
+                  style={{ display: "inline-flex", alignItems: "center", gap: 8 }}
+                >
+                  {savingEdit && <CircularProgress size={16} color="inherit" />}
+                  {savingEdit ? "Saving..." : "Save"}
                 </button>
               </div>
             </div>
