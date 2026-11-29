@@ -143,16 +143,6 @@ function Dashboard() {
           <Typography variant="h3" fontWeight={700} gutterBottom>
             Operations Dashboard
           </Typography>
-
-          <Typography
-            color="text.secondary"
-            sx={{
-              fontSize: 16,
-            }}
-          >
-            Real-time workforce scheduling, staffing health, and utilization
-            overview.
-          </Typography>
         </Box>
 
         {/* KPI CARDS */}
@@ -208,10 +198,6 @@ function Dashboard() {
             <Typography variant="h5" fontWeight={700}>
               Workforce Analytics
             </Typography>
-
-            <Typography color="text.secondary" variant="body2">
-              Historical workforce utilization and workstation activity.
-            </Typography>
           </Box>
 
           <FormControl
@@ -255,7 +241,7 @@ function Dashboard() {
                 <Typography variant="h5" fontWeight={700} mb={3}>
                   Workforce Utilization
                 </Typography>
-                <Typography variant="body2" color="text.secondary" mb={2}>
+                <Typography variant="body2" sx={{mt: 1, mb: 1}} color="text.secondary" mb={2}>
                   Scheduled hours assigned to workers.
                 </Typography>
 
@@ -277,7 +263,7 @@ function Dashboard() {
                 <Typography variant="h5" fontWeight={700} mb={3}>
                   Workstation Utilization
                 </Typography>
-                <Typography variant="body2" color="text.secondary" mb={2}>
+                <Typography variant="body2" sx={{mt: 1, mb: 1}} color="text.secondary" mb={2}>
                   Total hours scheduled across workstations.
                 </Typography>
 
