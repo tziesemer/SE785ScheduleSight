@@ -22,6 +22,7 @@
     "react-icons": "^5.7.0",
     "react-router-dom": "^7.18.4",
     "react-toastify": "^11.2.0",
+    "recharts": "^3.11.2",
     "zustand": "^5.0.15"
   },
   "devDependencies": {

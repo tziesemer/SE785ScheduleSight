@@ -7,7 +7,11 @@ import { useNotifications } from "../../context/NotificationContext";
 import NotificationDrawer from "../Notifications/NotificationDrawer";
 // One menu per role
 const MANAGER_MENU = [
-//   { title: "Today's Schedule", path: "/today" },
+  //   { title: "Today's Schedule", path: "/today" },
+  {
+    title: "Dashboard",
+    path: "/dashboard",
+  },
   { title: "Workers", path: "/workers" },
   { title: "Schedules", path: "/schedules" },
   { title: "Workstations", path: "/workstations" },
