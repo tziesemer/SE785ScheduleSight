@@ -8,7 +8,7 @@
 import { Request, Response } from 'express';
 import mongoose from 'mongoose';
 import { Shift, IShift } from '../models/shift';
-import { recordAudit } from '../utils/auditTrail';
+import { recordAudit, flushAuditLogs, discardAuditLogs } from '../utils/auditTrail';
 import {
   ShiftValidationError,
   isValidDateRange,
@@ -18,6 +18,7 @@ import {
   workerHasConflictInOtherShift,
   exceedsWorkstationCapacity,
 } from '../utils/shiftValidation';
+import { Worker } from '../models/Profiles';
 
 interface AuthRequest extends Request {
   user?: any;
@@ -583,6 +584,119 @@ export const publishShift = async (req: AuthRequest, res: Response): Promise<voi
     res.status(200).json(populatedShift);
   } catch (error: any) {
     res.status(500).json({ message: 'Unable to publish shift.', error: error.message });
+  }
+};
+
+export const completeShift = async (req: AuthRequest, res: Response): Promise<void> => {
+  const session = await mongoose.startSession();
+  session.startTransaction();
+
+  try {
+    const shift = await Shift.findById(req.params.shiftId).session(session);
+    if (!shift) {
+      await session.abortTransaction();
+      discardAuditLogs(req);
+      res.status(404).json({ message: 'Shift not found.' });
+      return;
+    }
+
+    if (shift.status === 'cancelled') {
+      await session.abortTransaction();
+      discardAuditLogs(req);
+      res.status(400).json({ message: 'A cancelled shift cannot be marked complete.' });
+      return;
+    }
+
+    if (shift.status === 'completed') {
+      await session.abortTransaction();
+      discardAuditLogs(req);
+      res.status(400).json({ message: 'Shift is already marked complete.' });
+      return;
+    }
+
+    if (shift.status === 'draft') {
+      await session.abortTransaction();
+      discardAuditLogs(req);
+      res.status(400).json({ message: 'A draft shift must be published before it can be completed.' });
+      return;
+    }
+
+    const shiftBefore = shift.toObject();
+    const minutesByWorker = new Map<string, number>();
+
+    // Sum net worked minutes for every active (non-cancelled, non-no_show) assignment
+    for (const workstationReq of shift.workstationAssignments) {
+      for (const assignment of workstationReq.assignments) {
+        if (['cancelled', 'no_show'].includes(assignment.status)) {
+          continue;
+        }
+
+        const netMinutes = getAssignmentMinutes(assignment);
+        const workerKey = assignment.workerId.toString();
+        minutesByWorker.set(workerKey, (minutesByWorker.get(workerKey) || 0) + netMinutes);
+
+        assignment.status = 'completed';
+      }
+    }
+
+    shift.status = 'completed';
+    shift.updatedBy = req.user?._id || req.user?.id;
+    await shift.save({ session });
+
+    await recordAudit(req, {
+      action: 'update',
+      resourceType: 'Shift',
+      resourceId: String(shift._id),
+      before: shiftBefore,
+      after: shift,
+      session,
+    });
+
+    // Atomically increment workedHours for each participating worker
+    const workerUpdates: { workerId: string; hoursAdded: number; totalWorkedHours: number }[] = [];
+
+    for (const [workerId, totalMinutes] of minutesByWorker.entries()) {
+      const hoursAdded = Number((totalMinutes / 60).toFixed(2));
+      if (hoursAdded <= 0) continue;
+
+      const workerDoc = await Worker.findById(workerId).session(session);
+      if (!workerDoc) continue;
+
+      const workerBefore = workerDoc.toObject();
+      workerDoc.workedHours = Number(((workerDoc.workedHours || 0) + hoursAdded).toFixed(2));
+      await workerDoc.save({ session });
+
+      await recordAudit(req, {
+        action: 'update',
+        resourceType: 'Worker',
+        resourceId: String(workerDoc._id),
+        before: workerBefore,
+        after: workerDoc,
+        session,
+      });
+
+      workerUpdates.push({
+        workerId,
+        hoursAdded,
+        totalWorkedHours: workerDoc.workedHours,
+      });
+    }
+
+    await session.commitTransaction();
+    flushAuditLogs(req);
+
+    const populatedShift = await populateShift(Shift.findById(shift._id));
+    res.status(200).json({
+      message: 'Shift marked complete and worker hours updated.',
+      shift: populatedShift,
+      workerUpdates,
+    });
+  } catch (error: any) {
+    await session.abortTransaction();
+    discardAuditLogs(req);
+    res.status(500).json({ message: 'Unable to complete shift.', error: error.message });
+  } finally {
+    session.endSession();
   }
 };
 

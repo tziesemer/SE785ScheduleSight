@@ -17,6 +17,7 @@ import {
   updateWorkerAssignment,
   deleteWorkerAssignment,
   publishShift,
+  completeShift,
   getWorkerSchedule,
 } from '../controllers/shiftController';
 import { protect, managerOnly } from '../middlewares/authMiddleware';
@@ -35,6 +36,7 @@ router.get('/worker/:workerId', protect, getWorkerSchedule);
 router.get('/:shiftId', protect, getShiftById);
 router.patch('/:shiftId', protect, managerOnly, updateShift);
 router.post('/:shiftId/publish', protect, managerOnly, publishShift);
+router.post('/:shiftId/complete', protect, managerOnly, completeShift);
 
 // Workstation requirement actions
 router.post('/:shiftId/workstations', protect, managerOnly, addWorkstationRequirement);
@@ -58,5 +60,7 @@ router.delete(
   managerOnly,
   deleteWorkerAssignment
 );
+
+
 
 export default router;
