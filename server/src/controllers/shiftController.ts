@@ -379,9 +379,10 @@ export const updateWorkerAssignment = async (req: AuthRequest, res: Response): P
       return;
     }
 
-    // Past-date shift edit lock (PUBLISH-5)
-    if (isPastShift(shift)) {
-      res.status(400).json({ message: 'Past shifts cannot be edited.' });
+    // Only block past-date edits on unpublished drafts; allow managers to reconcile
+    // actual hours (late departures, early leaves, no-shows) on published/in-progress shifts
+    if (shift.status === 'draft' && isPastShift(shift)) {
+      res.status(400).json({ message: 'Past draft shifts cannot be edited.' });
       return;
     }
 
