@@ -9,58 +9,75 @@ import {
   Chip,
 } from "@mui/material";
 
+import { useNotifications } from "../../context/NotificationContext";
 import {
   getNotifications,
   markNotificationRead,
   markAllNotificationsRead,
 } from "../../services/notificationService";
+import { useNavigate } from "react-router-dom";
+import { getNotificationRoute } from "../../utils/notificationNavigation";
 
-function NotificationDrawer({ open, onClose, onNotificationsChanged }) {
+function NotificationDrawer({
+  open,
+  onClose,
+}) {
   const [loading, setLoading] = useState(false);
+  const navigate = useNavigate();
+  const {
+    notifications,
+    setNotifications,
 
-  const [notifications, setNotifications] = useState([]);
+    unreadCount,
+    setUnreadCount,
+  } = useNotifications();
 
-  const [unreadCount, setUnreadCount] = useState(0);
+ async function handleRead(notificationId) {
+   try {
+     await markNotificationRead(notificationId);
 
-  useEffect(() => {
-    if (open) {
-      loadNotifications();
-    }
-  }, [open]);
+     setNotifications((prev) =>
+       prev.map((notification) =>
+         notification._id === notificationId
+           ? {
+               ...notification,
+               isRead: true,
+             }
+           : notification,
+       ),
+     );
 
-  async function loadNotifications() {
-    try {
-      setLoading(true);
+     setUnreadCount((count) => Math.max(0, count - 1));
+   } catch (error) {
+     console.error(error);
+   }
+ }
 
-      const data = await getNotifications();
+async function handleReadAll() {
+  try {
+    await markAllNotificationsRead();
 
-      setNotifications(data.notifications || []);
+    setNotifications((prev) =>
+      prev.map((notification) => ({
+        ...notification,
+        isRead: true,
+      })),
+    );
 
-      setUnreadCount(data.unreadCount || 0);
-    } catch (error) {
-      console.error(error);
-    } finally {
-      setLoading(false);
-    }
+    setUnreadCount(0);
+  } catch (error) {
+    console.error(error);
   }
-
-  async function handleRead(notificationId) {
+}
+  async function handleNotificationClick(notification) {
     try {
-      await markNotificationRead(notificationId);
+      if (!notification.isRead) {
+        await handleRead(notification._id);
+      }
 
-      await loadNotifications();
-      onNotificationsChanged?.();
-    } catch (error) {
-      console.error(error);
-    }
-  }
+      navigate(getNotificationRoute(notification));
 
-  async function handleReadAll() {
-    try {
-      await markAllNotificationsRead();
-
-      await loadNotifications();
-      onNotificationsChanged?.();
+      onClose();
     } catch (error) {
       console.error(error);
     }
@@ -73,8 +90,9 @@ function NotificationDrawer({ open, onClose, onNotificationsChanged }) {
       onClose={onClose}
       PaperProps={{
         sx: {
-          width: 380,
+          width: 420,
           ml: "280px",
+          boxShadow: "0 8px 24px rgba(0,0,0,0.12)",
         },
       }}
     >
@@ -142,31 +160,22 @@ function NotificationDrawer({ open, onClose, onNotificationsChanged }) {
             notifications.map((notification) => (
               <div
                 key={notification._id}
-                onClick={() =>
-                  !notification.isRead && handleRead(notification._id)
-                }
+                onClick={() => handleNotificationClick(notification)}
                 style={{
                   padding: "14px",
-
                   marginBottom: "12px",
-
                   borderRadius: "12px",
-
                   cursor: "pointer",
-
                   background: notification.isRead ? "#ffffff" : "#eef4ff",
-
                   border: notification.isRead
                     ? "1px solid #e5e7eb"
                     : "1px solid #bfd7ff",
-
                   transition: "all 0.2s ease",
                 }}
               >
-                <Typography fontWeight={600}>
+                <Typography fontWeight={600} sx={{ mb: 1 }}>
                   {notification.title || "Notification"}
                 </Typography>
-
                 <Typography
                   variant="body2"
                   sx={{
@@ -175,7 +184,6 @@ function NotificationDrawer({ open, onClose, onNotificationsChanged }) {
                 >
                   {notification.message}
                 </Typography>
-
                 <Typography
                   variant="caption"
                   color="text.secondary"

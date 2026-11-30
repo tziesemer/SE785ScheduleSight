@@ -15,11 +15,13 @@ import {
     Stack,
     Typography,
 } from "@mui/material";
+import { toast } from "react-toastify";
 
 import AppButton from "../../components/common/AppButton";
 import SlotText from "../../components/requests/SlotText";
 import { respondToSwap } from "../../services/requestService";
 import { describeRequest, idOf, loadShiftsForRequests, workerName } from "../../utils/requestDetails";
+import { getErrorMessage } from "../../utils/getErrorMessage";
 
 function IncomingTradeOffers({ requests, profileId, onResponded }) {
     const offers = useMemo(() => requests.filter(
@@ -30,7 +32,6 @@ function IncomingTradeOffers({ requests, profileId, onResponded }) {
     const [loadingShifts, setLoadingShifts] = useState(false);
     const [busyId, setBusyId] = useState(null);
     const [confirmDecline, setConfirmDecline] = useState(null);
-    const [error, setError] = useState(null);
 
     useEffect(() => {
         if (offers.length === 0) return;
@@ -48,18 +49,19 @@ function IncomingTradeOffers({ requests, profileId, onResponded }) {
         return () => cancelled = true;
     }, [offers]);
 
-    async function respond(request, action) {
-        setError(null);
+        async function respond(request, action) {
         setBusyId(request._id);
         try {
             await respondToSwap(request._id, action);
-            onResponded(
+            toast.success(
                 action === "accept"
                     ? "Trade accepted. Waiting for manager approval."
                     : "Trade offer declined.",
             );
+            onResponded();
         } catch (err) {
-            setError(err.response?.data?.message ?? "Couldn't respond to the trade offer. Please try again.");
+            console.error(err);
+            toast.error(getErrorMessage(err, "Couldn't respond to the trade offer. Please try again."));
         } finally {
             setBusyId(null);
             setConfirmDecline(null);
@@ -74,7 +76,6 @@ function IncomingTradeOffers({ requests, profileId, onResponded }) {
                 Trade offers for you ({offers.length})
             </Typography>
 
-            {error && <Alert severity="error" sx={{ mb: 2}}>{error}</Alert>}
             {loadingShifts && <CircularProgress size={24} sx={{ mb: 2 }} />}
 
             <Stack spacing={2}>
@@ -104,7 +105,7 @@ function IncomingTradeOffers({ requests, profileId, onResponded }) {
                                 <Button color="error" disabled={busy} onClick={() => setConfirmDecline(offer)}>
                                     Decline
                                 </Button>
-                                <AppButton disabled={busy} onClick={() => respond(offer, "accept")}>
+                                <AppButton disabled={busy} onClick={() => respond(offer, "accept")} startIcon={busy ? <CircularProgress size={16} color="inherit" /> : null}>
                                     {busy ? "Saving..." : "Accept trade"}
                                 </AppButton>
                             </Box>
@@ -122,7 +123,7 @@ function IncomingTradeOffers({ requests, profileId, onResponded }) {
                 </DialogContent>
                 <DialogActions>
                     <Button onClick={() => setConfirmDecline(null)} disabled={Boolean(busyId)}>Keep offer</Button>
-                    <AppButton color="error" disabled={Boolean(busyId)} onClick={() => respond(confirmDecline, "decline")}>
+                    <AppButton color="error" disabled={Boolean(busyId)} onClick={() => respond(confirmDecline, "decline")} startIcon={busyId ? <CircularProgress size={16} color="inherit" /> : null}>
                         {busyId ? "Declining..." : "Decline"}
                     </AppButton>
                 </DialogActions>

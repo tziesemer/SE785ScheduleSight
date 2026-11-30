@@ -55,7 +55,11 @@ function Login() {
             <div className="auth-card">
 
                 <h1 className="auth-title">
-                    ScheduleSight
+                    <img
+                        className="auth-logo"
+                        src="/ScheduleSight_LOGO.webp"
+                        alt="ScheduleSight"
+                        />
                 </h1>
 
                 <p className="auth-subtitle">

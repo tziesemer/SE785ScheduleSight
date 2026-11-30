@@ -12,24 +12,12 @@
 .sidebar-logo {
     display: flex;
     align-items: center;
-
-    margin-bottom: 45px;
-
-    color: white;
-
-    font-size: 18px;
-    font-weight: 700;
+    margin-bottom: 25px;
+    justify-content: center;
 }
 
-.logo-icon {
-    width: 22px;
-    height: 22px;
-
-    margin-right: 10px;
-
-    border-radius: 6px;
-
-    background: #e57d47;
+.sidebar-logo img {
+    width: 85%
 }
 
 .sidebar-link {

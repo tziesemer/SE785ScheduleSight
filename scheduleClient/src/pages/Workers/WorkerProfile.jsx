@@ -17,12 +17,15 @@ import {
   Typography,
 } from "@mui/material";
 import { FiArrowLeft, FiEdit2, FiTrash2 } from "react-icons/fi";
+import { toast } from "react-toastify";
 
 import Layout from "../../components/Layout/Layout";
 import AppButton from "../../components/common/AppButton";
+import PageLoader from "../../components/common/PageLoader";
 import WorkerFormDialog from "./WorkerFormDialog";
 import { getWorkerById, deleteWorker } from "../../services/workerService";
 import { getHoursStatus } from "../../utils/workerHours";
+import { getErrorMessage } from "../../utils/getErrorMessage";
 
 // One "label: value" line. Used in every section, so it lives in one place.
 function InfoRow({ label, children }) {
@@ -58,6 +61,7 @@ function WorkerProfile() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   // Same reload trick as Workers.jsx: bump the number to fetch again.
   const [reloadKey, setReloadKey] = useState(0);
@@ -76,7 +80,7 @@ function WorkerProfile() {
         if (err.response?.status === 404) {
             setError("Worker not found.");
         } else {
-            setError("Couldn't load this worker.");
+            setError(getErrorMessage(err, "Couldn't load this worker."));
         }
       } finally {
         setLoading(false);
@@ -95,12 +99,15 @@ function WorkerProfile() {
         return;
     }
 
+    setDeleting(true);
     try {
         await deleteWorker(worker._id);
+        toast.success(`${worker.name} deleted.`);
         navigate("/workers");
     } catch (err) {
         console.error(err);
-        setError("Couldn't delete worker.");
+        toast.error(getErrorMessage(err, "Couldn't delete worker. Please try again."));
+        setDeleting(false);
     }
   }
 
@@ -113,9 +120,7 @@ function WorkerProfile() {
   if (loading) {
     return (
       <Layout>
-        <Box sx={{ p: 5 }}>
-          <CircularProgress />
-        </Box>
+        <PageLoader />
       </Layout>
     );
   }
@@ -160,11 +165,17 @@ function WorkerProfile() {
           </Box>
 
           <Box sx={{ display: "flex", gap: 1 }}>
-            <AppButton onClick={() => setDialogOpen(true)}>
+            <AppButton onClick={() => setDialogOpen(true)} disabled={deleting}>
               <FiEdit2 style={{ marginRight: 8 }} /> Edit
             </AppButton>
-            <Button variant="outlined" color="error" startIcon={<FiTrash2 />} onClick={handleDelete}>
-              Delete
+            <Button
+              variant="outlined"
+              color="error"
+              startIcon={deleting ? <CircularProgress size={16} color="inherit" /> : <FiTrash2 />}
+              onClick={handleDelete}
+              disabled={deleting}
+            >
+              {deleting ? "Deleting..." : "Delete"}
             </Button>
           </Box>
         </Box>

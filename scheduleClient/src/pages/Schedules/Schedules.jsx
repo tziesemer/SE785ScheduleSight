@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { Alert, CircularProgress } from "@mui/material";
+import { toast } from "react-toastify";
 
 import {
     getShifts,
@@ -9,48 +11,53 @@ import {
 } from "react-router-dom";
 import "../../styles/schedules.css";
 import Layout from "../../components/Layout/Layout";
+import PageLoader from "../../components/common/PageLoader";
+import { getErrorMessage } from "../../utils/getErrorMessage";
+
 function Schedules() {
     const navigate = useNavigate();
-    const [shifts, setShifts] =
-        useState([]);
+    const [shifts, setShifts] = useState([]);
 
-    const [isModalOpen, setIsModalOpen] =
-        useState(false);
+    const [isModalOpen, setIsModalOpen] = useState(false);
 
-    const [loading, setLoading] =
-        useState(false);
+    // --- loading / error state ---
+    const [loading, setLoading] = useState(true); // the shift list is loading
+    const [error, setError] = useState(null); // the shift list failed to load
+    const [creating, setCreating] = useState(false); // the Create button is saving
 
-    const [formData, setFormData] =
-        useState({
-            name: "",
-            date: "",
-            startTime: "",
-            endTime: "",
-        });
+    const [formData, setFormData] = useState({
+        name: "",
+        date: "",
+        startTime: "",
+        endTime: "",
+    });
 
+    const [reloadKey, setReloadKey] = useState(0);
+    const reload = () => setReloadKey((k) => k + 1);
+
+    // --- load the next 30 days of shifts (again whenever reload() is called) ---
     useEffect(() => {
-        loadShifts();
-    }, []);
+        async function loadShifts() {
+            setLoading(true);
+            setError(null);
+            try {
+                const start = new Date();
+                start.setHours(0, 0, 0, 0);
 
-    const loadShifts = async () => {
-        try {
-            const start = new Date();
-            start.setHours(0, 0, 0, 0);
+                const end = new Date();
+                end.setDate(end.getDate() + 30);
 
-            const end = new Date();
-            end.setDate(end.getDate() + 30);
-
-            const response =
-                await getShifts(
-                    start.toISOString(),
-                    end.toISOString()
-                );
-
-            setShifts(response || []);
-        } catch (error) {
-            console.error(error);
+                const response = await getShifts(start.toISOString(), end.toISOString());
+                setShifts(response || []);
+            } catch (err) {
+                console.error(err);
+                setError(getErrorMessage(err, "Couldn't load shifts."));
+            } finally {
+                setLoading(false);
+            }
         }
-    };
+        loadShifts();
+    }, [reloadKey]);
 
     const resetForm = () => {
         setFormData({
@@ -61,42 +68,40 @@ function Schedules() {
         });
     };
 
-    const handleCreateShift =
-        async () => {
-            try {
-                setLoading(true);
+    const handleCreateShift = async () => {
+        if (!formData.name.trim() || !formData.date || !formData.startTime || !formData.endTime) {
+            toast.error("Please fill in the shift name, date, start time, and end time.");
+            return;
+        }
 
-                const startsAt =
-                    new Date(
-                        `${formData.date}T${formData.startTime}`
-                    );
+        const startsAt = new Date(`${formData.date}T${formData.startTime}`);
+        const endsAt = new Date(`${formData.date}T${formData.endTime}`);
 
-                const endsAt =
-                    new Date(
-                        `${formData.date}T${formData.endTime}`
-                    );
+        if (endsAt <= startsAt) {
+            toast.error("End time must be after start time.");
+            return;
+        }
 
-                await createShift({
-                    name: formData.name,
-                    startsAt:
-                        startsAt.toISOString(),
-                    endsAt:
-                        endsAt.toISOString(),
-                    timezone:
-                        "America/New_York",
-                });
+        setCreating(true);
+        try {
+            await createShift({
+                name: formData.name.trim(),
+                startsAt: startsAt.toISOString(),
+                endsAt: endsAt.toISOString(),
+                timezone: "America/New_York",
+            });
 
-                await loadShifts();
-
-                resetForm();
-
-                setIsModalOpen(false);
-            } catch (error) {
-                console.error(error);
-            } finally {
-                setLoading(false);
-            }
-        };
+            toast.success("Shift created.");
+            resetForm();
+            setIsModalOpen(false);
+            reload();
+        } catch (err) {
+            console.error(err);
+            toast.error(getErrorMessage(err, "Couldn't create this shift. Please try again."));
+        } finally {
+            setCreating(false);
+        }
+    };
 
     return (
         <Layout>
@@ -116,6 +121,10 @@ function Schedules() {
                 </button>
             </div>
 
+            {loading && <PageLoader />}
+            {!loading && error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+
+            {!loading && !error && (
             <table className="schedule-table">
                 <thead>
                     <tr>
@@ -241,8 +250,17 @@ function Schedules() {
                             </td>
                         </tr>
                     ))}
+
+                    {shifts.length === 0 && (
+                        <tr>
+                            <td colSpan={5} style={{ textAlign: "center" }}>
+                                No shifts in the next 30 days. Click "+ Create Shift" to add one.
+                            </td>
+                        </tr>
+                    )}
                 </tbody>
             </table>
+            )}
 
             {isModalOpen && (
                 <div className="modal-overlay">
@@ -327,30 +345,26 @@ function Schedules() {
                         </div>
 
                         <div className="modal-actions">
-                            <button className="secondary-btn"
-                            type="button"
+                            <button
+                                disabled={creating}
+                                className="secondary-btn"
+                                type="button"
                                 onClick={() => {
                                     resetForm();
-                                    setIsModalOpen(
-                                        false
-                                    );
+                                    setIsModalOpen(false);
                                 }}
                             >
                                 Cancel
                             </button>
 
                             <button
-                                disabled={
-                                    loading
-                                }
+                                disabled={creating}
                                 className="primary-btn"
-                                onClick={
-                                    handleCreateShift
-                                }
+                                onClick={handleCreateShift}
+                                style={{ display: "inline-flex", alignItems: "center", gap: 8 }}
                             >
-                                {loading
-                                    ? "Creating..."
-                                    : "Create"}
+                                {creating && <CircularProgress size={16} color="inherit" />}
+                                {creating ? "Creating..." : "Create"}
                             </button>
                         </div>
                     </div>
