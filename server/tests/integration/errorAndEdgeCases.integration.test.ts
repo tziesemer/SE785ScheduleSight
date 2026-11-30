@@ -126,6 +126,11 @@ describe('ScheduleSight Integration: Edge Cases, Conflicts & Time-Off Mutations'
       })
       .expect(201);
     const workerId = workerRes.body.worker._id;
+    const baseDay = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    const shiftAStart = baseDay.toISOString();
+    const shiftAEnd = new Date(baseDay.getTime() + 8 * 60 * 60 * 1000).toISOString(); // 8 hrs
+    const shiftBStart = new Date(baseDay.getTime() + 4 * 60 * 60 * 1000).toISOString(); // overlaps by 4 hrs
+    const shiftBEnd = new Date(baseDay.getTime() + 12 * 60 * 60 * 1000).toISOString();
 
     // Shift A: 08:00 - 16:00
     const shiftA = await request(app)
@@ -133,8 +138,8 @@ describe('ScheduleSight Integration: Edge Cases, Conflicts & Time-Off Mutations'
       .set('Authorization', `Bearer ${managerToken}`)
       .send({
         name: 'Shift A',
-        startsAt: '2026-11-27T08:00:00.000Z',
-        endsAt: '2026-11-27T16:00:00.000Z',
+        startsAt: shiftAStart,
+        endsAt: shiftAEnd,
       })
       .expect(201);
 
@@ -144,8 +149,8 @@ describe('ScheduleSight Integration: Edge Cases, Conflicts & Time-Off Mutations'
       .send({
         workstationId: ws.body._id,
         requiredWorkers: 2,
-        startsAt: '2026-11-27T08:00:00.000Z',
-        endsAt: '2026-11-27T16:00:00.000Z',
+        startsAt: shiftAStart,
+        endsAt: shiftAEnd,
       })
       .expect(201);
 
@@ -156,8 +161,8 @@ describe('ScheduleSight Integration: Edge Cases, Conflicts & Time-Off Mutations'
       .set('Authorization', `Bearer ${managerToken}`)
       .send({
         workerId,
-        startsAt: '2026-11-27T08:00:00.000Z',
-        endsAt: '2026-11-27T16:00:00.000Z',
+        startsAt: shiftAStart,
+        endsAt: shiftAEnd,
       })
       .expect(201);
 
@@ -167,8 +172,8 @@ describe('ScheduleSight Integration: Edge Cases, Conflicts & Time-Off Mutations'
       .set('Authorization', `Bearer ${managerToken}`)
       .send({
         name: 'Shift B',
-        startsAt: '2026-11-27T12:00:00.000Z',
-        endsAt: '2026-11-27T20:00:00.000Z',
+        startsAt: shiftBStart,
+        endsAt: shiftBEnd,
       })
       .expect(201);
 
@@ -178,8 +183,8 @@ describe('ScheduleSight Integration: Edge Cases, Conflicts & Time-Off Mutations'
       .send({
         workstationId: ws.body._id,
         requiredWorkers: 2,
-        startsAt: '2026-11-27T12:00:00.000Z',
-        endsAt: '2026-11-27T20:00:00.000Z',
+        startsAt: shiftBStart,
+        endsAt: shiftBEnd,
       })
       .expect(201);
 
@@ -190,8 +195,8 @@ describe('ScheduleSight Integration: Edge Cases, Conflicts & Time-Off Mutations'
       .set('Authorization', `Bearer ${managerToken}`)
       .send({
         workerId,
-        startsAt: '2026-11-27T12:00:00.000Z',
-        endsAt: '2026-11-27T20:00:00.000Z',
+        startsAt: shiftBStart,
+        endsAt: shiftBEnd,
       })
       .expect(409);
 
@@ -220,14 +225,18 @@ describe('ScheduleSight Integration: Edge Cases, Conflicts & Time-Off Mutations'
       })
       .expect(201);
     const workerId = workerRes.body.worker._id;
+    const shiftStart = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    const shiftEnd = new Date(shiftStart.getTime() + 8 * 60 * 60 * 1000); // 8 hours
+    const windowStart = new Date(shiftStart.getTime() - 60 * 60 * 1000).toISOString();
+    const windowEnd = new Date(shiftEnd.getTime() + 24 * 60 * 60 * 1000).toISOString();
 
     const shiftRes = await request(app)
       .post('/api/shifts')
       .set('Authorization', `Bearer ${managerToken}`)
       .send({
         name: 'Weekend Shift',
-        startsAt: '2026-11-28T08:00:00.000Z',
-        endsAt: '2026-11-28T16:00:00.000Z', // 8 hours
+        startsAt: shiftStart.toISOString(),
+        endsAt: shiftEnd.toISOString(), // 8 hours
       })
       .expect(201);
     const shiftId = shiftRes.body._id;
@@ -238,8 +247,8 @@ describe('ScheduleSight Integration: Edge Cases, Conflicts & Time-Off Mutations'
       .send({
         workstationId: ws.body._id,
         requiredWorkers: 1,
-        startsAt: '2026-11-28T08:00:00.000Z',
-        endsAt: '2026-11-28T16:00:00.000Z',
+        startsAt: shiftStart.toISOString(),
+        endsAt: shiftEnd.toISOString(),
       })
       .expect(201);
     const wsAssignmentId = wsReqRes.body.workstationAssignments[0]._id;
@@ -249,8 +258,8 @@ describe('ScheduleSight Integration: Edge Cases, Conflicts & Time-Off Mutations'
       .set('Authorization', `Bearer ${managerToken}`)
       .send({
         workerId,
-        startsAt: '2026-11-28T08:00:00.000Z',
-        endsAt: '2026-11-28T16:00:00.000Z',
+        startsAt: shiftStart.toISOString(),
+        endsAt: shiftEnd.toISOString(),
       })
       .expect(201);
     const assignmentId = assignRes.body.workstationAssignments[0].assignments[0]._id;
@@ -266,8 +275,8 @@ describe('ScheduleSight Integration: Edge Cases, Conflicts & Time-Off Mutations'
       .patch(`/api/workers/${workerId}/worked-hours`)
       .set('Authorization', `Bearer ${managerToken}`)
       .query({
-        start: '2026-11-28T00:00:00.000Z',
-        end: '2026-11-29T23:59:59.999Z',
+        start: windowStart,
+        end: windowEnd,
       })
       .send({ workedHours: 2.5, mode: 'increment' })
       .expect(200);
@@ -318,8 +327,8 @@ describe('ScheduleSight Integration: Edge Cases, Conflicts & Time-Off Mutations'
       .get(`/api/workers/${workerId}`)
       .set('Authorization', `Bearer ${managerToken}`)
       .query({
-        start: '2026-11-28T00:00:00.000Z',
-        end: '2026-11-29T23:59:59.999Z',
+        start: windowStart,
+        end: windowEnd,
       })
       .expect(200);
 

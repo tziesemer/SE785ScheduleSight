@@ -59,11 +59,14 @@ describe('shiftController', () => {
   describe('addWorkstationRequirement', () => {
     it('returns 400 when requirement window extends outside shift boundaries', async () => {
       const shiftId = new mongoose.Types.ObjectId();
+      const shiftStart = new Date(Date.now() + 24 * 60 * 60 * 1000);
+      const shiftEnd = new Date(shiftStart.getTime() + 8 * 60 * 60 * 1000);
+
       vi.spyOn(Shift, 'findById').mockResolvedValue({
         _id: shiftId,
         status: 'draft',
-        startsAt: new Date('2026-11-25T08:00:00.000Z'),
-        endsAt: new Date('2026-11-25T16:00:00.000Z'),
+        startsAt: shiftStart,
+        endsAt: shiftEnd,
         toObject: () => ({}),
       } as any);
 
@@ -72,8 +75,8 @@ describe('shiftController', () => {
         body: {
           workstationId: new mongoose.Types.ObjectId().toString(),
           requiredWorkers: 1,
-          startsAt: '2026-11-25T07:00:00.000Z', // 1 hr before shift starts
-          endsAt: '2026-11-25T15:00:00.000Z',
+          startsAt: new Date(shiftStart.getTime() - 60 * 60 * 1000).toISOString(), // 1 hr before shift starts
+          endsAt: new Date(shiftEnd.getTime() - 60 * 60 * 1000).toISOString(),
         },
       } as unknown as Request;
       const res = createMockRes();
@@ -291,11 +294,14 @@ describe('shiftController', () => {
   describe('updateShift', () => {
     it('rejects changing a published shift back to draft', async () => {
       const shiftId = new mongoose.Types.ObjectId();
+      const futureStart = new Date(Date.now() + 24 * 60 * 60 * 1000);
+      const futureEnd = new Date(futureStart.getTime() + 8 * 60 * 60 * 1000);
+
       const publishedShift: any = {
         _id: shiftId,
         status: 'published',
-        startsAt: new Date('2026-11-25T08:00:00.000Z'),
-        endsAt: new Date('2026-11-25T16:00:00.000Z'),
+        startsAt: futureStart,
+        endsAt: futureEnd,
         save: vi.fn().mockResolvedValue(true),
         toObject: () => ({ status: 'published' }),
       };

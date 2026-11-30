@@ -13,6 +13,7 @@ import notificationRoutes from '../../src/routes/notificationRoutes';
 import auditLogRoutes from '../../src/routes/auditLogRoutes';
 import errorHandler from '../../src/middlewares/error-handler';
 import { AuditLog } from '../../src/models/AuditLog';
+import dashboardRoutes from '../../src/routes/dashboardRoutes';
 
 let replSet: MongoMemoryReplSet;
 let routesMounted = false;
@@ -28,6 +29,7 @@ export const getTestApp = () => {
     app.use('/api/managers', managerRoutes);
     app.use('/api/notifications', notificationRoutes);
     app.use('/api/audit-logs', auditLogRoutes);
+    app.use('/api/dashboard', dashboardRoutes);
     app.use(errorHandler);
     routesMounted = true;
   }

@@ -22,6 +22,7 @@ import {
   updateWorkerWorkedHours,
   updateWorkerProficiencies,
   deleteWorker,
+  getWorkerStats,
 } from '../../src/controllers/workerController';
 import { Worker } from '../../src/models/Profiles';
 import { Account } from '../../src/models/Account';
@@ -134,6 +135,10 @@ describe('workerController', () => {
   describe('getWorkers', () => {
     it('returns workers enriched with future scheduled hours and remaining capacity', async () => {
       const workerId = new mongoose.Types.ObjectId();
+      const futureStart = new Date(Date.now() + 24 * 60 * 60 * 1000);
+      const futureEnd = new Date(futureStart.getTime() + 8 * 60 * 60 * 1000); // 8 hours
+      const windowStart = new Date(futureStart.getTime() - 60 * 60 * 1000);
+      const windowEnd = new Date(futureEnd.getTime() + 24 * 60 * 60 * 1000);
 
       vi.spyOn(Worker, 'aggregate').mockResolvedValue([
         {
@@ -161,8 +166,8 @@ describe('workerController', () => {
                   {
                     workerId,
                     status: 'scheduled',
-                    startsAt: new Date('2026-11-26T09:00:00.000Z'),
-                    endsAt: new Date('2026-11-26T17:00:00.000Z'),
+                    startsAt: futureStart,
+                    endsAt: futureEnd,
                     breakMinutes: 0,
                   },
                 ],
@@ -174,8 +179,8 @@ describe('workerController', () => {
 
       const req = {
         query: {
-          start: '2026-11-25T08:00:00.000Z',
-          end: '2026-11-29T23:59:59.999Z',
+          start: windowStart.toISOString(),
+          end: windowEnd.toISOString(),
         },
       } as unknown as Request;
       const res = createMockRes();
@@ -426,4 +431,102 @@ describe('workerController', () => {
       expect(res.json).toHaveBeenCalledWith({ message: 'Worker Jordan deactivated successfully.' });
     });
   });
+
+  describe('getWorkerStats', () => {
+    it('returns 400 on invalid start/end dates and 404 when workerId is not found', async () => {
+      const resBadStart = createMockRes();
+      await getWorkerStats({ query: { start: 'bad' } } as unknown as Request, resBadStart);
+      expect(resBadStart.status).toHaveBeenCalledWith(400);
+
+      const resBadEnd = createMockRes();
+      await getWorkerStats({ query: { end: 'bad' } } as unknown as Request, resBadEnd);
+      expect(resBadEnd.status).toHaveBeenCalledWith(400);
+
+      vi.spyOn(Worker, 'findOne').mockReturnValue({
+        select: vi.fn().mockReturnValue({ lean: vi.fn().mockResolvedValue(null) }),
+      } as any);
+
+      const resMissingWorker = createMockRes();
+      await getWorkerStats({ query: { workerId: 'WRK-999' } } as unknown as Request, resMissingWorker);
+      expect(resMissingWorker.status).toHaveBeenCalledWith(404);
+      expect(resMissingWorker.json).toHaveBeenCalledWith({ message: 'Worker not found.' });
+    });
+
+    it('aggregates net hours (deducting breaks) and excludes cancelled/no_show assignments', async () => {
+      const worker1Id = new mongoose.Types.ObjectId();
+      const worker2Id = new mongoose.Types.ObjectId();
+
+      vi.spyOn(Worker, 'findOne').mockReturnValue({
+        select: vi.fn().mockReturnValue({ lean: vi.fn().mockResolvedValue({ _id: worker1Id }) }),
+      } as any);
+
+      const leanMock = vi.fn().mockResolvedValue([
+        {
+          workstationAssignments: [
+            {
+              workstationId: { name: 'Assembly' },
+              assignments: [
+                {
+                  workerId: { _id: worker1Id, name: 'Jordan Smith' },
+                  status: 'completed',
+                  startsAt: new Date('2026-11-26T08:00:00.000Z'),
+                  endsAt: new Date('2026-11-26T16:30:00.000Z'),
+                  breakMinutes: 30, // 8.0 net hours
+                },
+                {
+                  workerId: { _id: worker1Id, name: 'Jordan Smith' },
+                  status: 'cancelled',
+                  startsAt: new Date('2026-11-27T08:00:00.000Z'),
+                  endsAt: new Date('2026-11-27T12:00:00.000Z'),
+                  breakMinutes: 0,
+                },
+                {
+                  workerId: { _id: worker2Id, name: 'Other Worker' },
+                  status: 'completed',
+                  startsAt: new Date('2026-11-26T08:00:00.000Z'),
+                  endsAt: new Date('2026-11-26T12:00:00.000Z'),
+                  breakMinutes: 0,
+                },
+              ],
+            },
+          ],
+        },
+      ]);
+
+      const populateWorkerMock = vi.fn().mockReturnValue({ lean: leanMock });
+      const populateWsMock = vi.fn().mockReturnValue({ populate: populateWorkerMock });
+      vi.spyOn(Shift, 'find').mockReturnValue({ populate: populateWsMock } as any);
+
+      const req = {
+        query: {
+          workerId: worker1Id.toString(),
+          start: '2026-11-25T00:00:00.000Z',
+          end: '2026-11-29T23:59:59.999Z',
+          status: 'completed',
+        },
+      } as unknown as Request;
+      const res = createMockRes();
+
+      await getWorkerStats(req, res);
+
+      expect(res.status).toHaveBeenCalledWith(200);
+      expect(res.json).toHaveBeenCalledWith({
+        data: {
+          [worker1Id.toString()]: {
+            workerName: 'Jordan Smith',
+            hoursWorked: 8,
+            workstationsWorked: {
+              Assembly: { timesWorked: 1, hoursAtStation: 8 },
+            },
+          },
+        },
+        meta: {
+          totalAssignmentsProcessed: 1,
+          start: '2026-11-25T00:00:00.000Z',
+          end: '2026-11-29T23:59:59.999Z',
+        },
+      });
+    });
+  });
+
 });
