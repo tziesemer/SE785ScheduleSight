@@ -2,7 +2,7 @@
  * @fileoverview Entry point for the server application, initializing the Express app, connecting to MongoDB, and setting up routes.
  * @module index.ts
  * @author Thomas Z McMahon <tz19453n@pace.edu>
- * @version 0.5
+ * @version 0.7
  */
 
 
@@ -29,6 +29,7 @@ import errorHandler from './middlewares/error-handler'
 import logger from './utils/logger'
 import { AuditLog } from './models/AuditLog'
 import { initSocketServer } from './utils/socket';
+import dashboardRoutes from './routes/dashboardRoutes';
 
 const bootstrap = async () => {
   await mongo.connect()
@@ -51,7 +52,7 @@ const bootstrap = async () => {
   app.use('/api/managers', managerRoutes);
   app.use('/api/notifications', notificationRoutes);
   app.use('/api/audit-logs', auditLogRoutes);
-  // add rest of routes here...
+  app.use('/api/dashboard', dashboardRoutes);
 
   app.use(errorHandler)
 
