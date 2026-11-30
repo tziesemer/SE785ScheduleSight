@@ -403,6 +403,7 @@ export const updateWorkerAssignment = async (req: AuthRequest, res: Response): P
     const nextStartsAt = startsAt || assignment.startsAt;
     const nextEndsAt = endsAt || assignment.endsAt;
     const nextBreakMinutes = breakMinutes !== undefined ? breakMinutes : assignment.breakMinutes;
+    const nextStatus = status || assignment.status;
 
     if (!isValidDateRange(nextStartsAt, nextEndsAt)) {
       res.status(400).json({ message: 'Assignment startsAt must be earlier than endsAt.' });
@@ -415,8 +416,9 @@ export const updateWorkerAssignment = async (req: AuthRequest, res: Response): P
     }
 
     if (
-      new Date(nextStartsAt) < new Date(workstationAssignment.startsAt) ||
-      new Date(nextEndsAt) > new Date(workstationAssignment.endsAt)
+      shift.status === 'draft' &&
+      (new Date(nextStartsAt) < new Date(workstationAssignment.startsAt) ||
+        new Date(nextEndsAt) > new Date(workstationAssignment.endsAt))
     ) {
       res.status(400).json({
         message: 'Worker assignment must be inside the workstation requirement time range.',
@@ -429,50 +431,52 @@ export const updateWorkerAssignment = async (req: AuthRequest, res: Response): P
       workstationId: workstationAssignment.workstationId,
     });
 
-    const sameShiftConflict = workstationAssignment.assignments.some((existing: any) => {
-      if (existing._id.toString() === assignmentId || existing.status === 'cancelled') return false;
-      if (existing.workerId.toString() !== nextWorkerId.toString()) return false;
-      return new Date(nextStartsAt) < new Date(existing.endsAt) && new Date(nextEndsAt) > new Date(existing.startsAt);
-    });
-
-    if (sameShiftConflict) {
-      res.status(409).json({ message: 'Worker already has an overlapping assignment in this shift.' });
-      return;
-    }
-
-    const otherShiftConflict = await workerHasConflictInOtherShift({
-      workerId: nextWorkerId,
-      startsAt: nextStartsAt,
-      endsAt: nextEndsAt,
-      currentShiftId: shift._id,
-    });
-
-    if (otherShiftConflict) {
-      res.status(409).json({ message: 'Worker has an overlapping assignment in another shift.' });
-      return;
-    }
-
     const candidateAssignment = {
       workerId: new mongoose.Types.ObjectId(String(nextWorkerId)),
       startsAt: new Date(nextStartsAt),
       endsAt: new Date(nextEndsAt),
       breakMinutes: nextBreakMinutes,
       notes: notes !== undefined ? notes : assignment.notes,
-      status: status || assignment.status,
+      status: nextStatus,
     };
 
-    const capacityExceeded = exceedsWorkstationCapacity({
-      assignments: workstationAssignment.assignments,
-      candidateAssignment,
-      requiredWorkers: workstationAssignment.requiredWorkers,
-      excludeAssignmentId: assignmentId,
-    });
-
-    if (capacityExceeded) {
-      res.status(409).json({
-        message: 'This assignment exceeds the workstation staffing capacity for part of its time range.',
+    if (!['cancelled', 'no_show'].includes(nextStatus)) {
+      const sameShiftConflict = workstationAssignment.assignments.some((existing: any) => {
+        if (existing._id.toString() === assignmentId || ['cancelled', 'no_show'].includes(existing.status)) return false;
+        if (existing.workerId.toString() !== nextWorkerId.toString()) return false;
+        return new Date(nextStartsAt) < new Date(existing.endsAt) && new Date(nextEndsAt) > new Date(existing.startsAt);
       });
-      return;
+
+      if (sameShiftConflict) {
+        res.status(409).json({ message: 'Worker already has an overlapping assignment in this shift.' });
+        return;
+      }
+
+      const otherShiftConflict = await workerHasConflictInOtherShift({
+        workerId: nextWorkerId,
+        startsAt: nextStartsAt,
+        endsAt: nextEndsAt,
+        currentShiftId: shift._id,
+      });
+
+      if (otherShiftConflict) {
+        res.status(409).json({ message: 'Worker has an overlapping assignment in another shift.' });
+        return;
+      }
+
+      const capacityExceeded = exceedsWorkstationCapacity({
+        assignments: workstationAssignment.assignments,
+        candidateAssignment,
+        requiredWorkers: workstationAssignment.requiredWorkers,
+        excludeAssignmentId: assignmentId,
+      });
+
+      if (shift.status === 'draft' && capacityExceeded) {
+        res.status(409).json({
+          message: 'This assignment exceeds the workstation staffing capacity for part of its time range.',
+        });
+        return;
+      }
     }
 
     assignment.workerId = candidateAssignment.workerId;
