@@ -55,7 +55,7 @@ const { unreadCount } = useNotifications();
     return (
       <aside className="sidebar">
         <div className="sidebar-logo">
-         <img src="../../../public/ScheduleSight_LOGO.webp" alt="Logo" />
+         <img src="/ScheduleSight_LOGO.webp" alt="Logo" />
         </div>
         <button
           className="notification-btn"
