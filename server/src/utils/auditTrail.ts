@@ -1,3 +1,12 @@
+/**
+ * @fileoverview Provides utility functions for recording and managing audit logs for database changes, including capturing before-and-after states, filtering sensitive fields, and supporting transactional logging with request context.
+ * @module utils/auditTrail
+ * @author Thomas Z McMahon <tz19453n@pace.edu>
+ * @version 0.3
+ */
+
+
+
 import { Types } from 'mongoose'
 import type { ClientSession } from 'mongoose'
 import type { Request } from 'express'
