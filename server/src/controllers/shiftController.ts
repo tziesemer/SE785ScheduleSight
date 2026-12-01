@@ -19,6 +19,7 @@ import {
   exceedsWorkstationCapacity,
 } from '../utils/shiftValidation';
 import { Worker } from '../models/Profiles';
+import { triggerShiftPublished } from '../utils/scheduleEventTriggers';
 
 interface AuthRequest extends Request {
   user?: any;
@@ -573,6 +574,7 @@ export const publishShift = async (req: AuthRequest, res: Response): Promise<voi
       return;
     }
 
+    const wasDraft = shift.status === 'draft';
     const before = shift.toObject();
     shift.status = 'published';
     shift.updatedBy = req.user?._id || req.user?.id;
@@ -584,6 +586,14 @@ export const publishShift = async (req: AuthRequest, res: Response): Promise<voi
       before,
       after: shift,
     });
+
+    if (wasDraft) {
+      try {
+        await triggerShiftPublished(shift, req.user?.profileId?.toString());
+      } catch (notifyErr) {
+        console.error('Failed to send shift published notifications:', notifyErr);
+      }
+    }
 
     const populatedShift = await populateShift(Shift.findById(shift._id));
     res.status(200).json(populatedShift);

@@ -100,4 +100,53 @@ export const triggerShiftUpdated = async (
     message: 'One of your scheduled shift times or workstation assignments has been updated.',
     targetRef: { modelType: 'Shift', id: shiftId }
   });
+
+};
+
+// E. Shift Published
+export const triggerShiftPublished = async (
+  shift: {
+    _id: mongoose.Types.ObjectId | string;
+    name?: string;
+    startsAt: Date;
+    endsAt: Date;
+    workstationAssignments?: Array<{
+      assignments?: Array<{
+        workerId?: mongoose.Types.ObjectId | { _id?: mongoose.Types.ObjectId };
+        status?: string;
+      }>;
+    }>;
+  },
+  actorProfileId?: string
+): Promise<void> => {
+  const uniqueWorkerIds = new Set<string>();
+
+  for (const wsReq of shift.workstationAssignments || []) {
+    for (const assignment of wsReq.assignments || []) {
+      if (assignment.status && ['cancelled', 'no_show'].includes(assignment.status)) {
+        continue;
+      }
+      const rawId = (assignment.workerId as any)?._id || assignment.workerId;
+      if (rawId) {
+        uniqueWorkerIds.add(rawId.toString());
+      }
+    }
+  }
+
+  if (uniqueWorkerIds.size === 0) return;
+
+  const recipients = Array.from(uniqueWorkerIds).map((recipientID) => ({
+    recipientID,
+    recipientModel: 'Worker' as const,
+  }));
+
+  const shiftLabel = shift.name ? `"${shift.name}"` : 'A shift';
+
+  await NotificationService.dispatchBulk(recipients, {
+    ...(actorProfileId ? { actorID: actorProfileId, actorModel: 'Manager' as const } : {}),
+    type: 'SCHEDULE_PUBLISHED',
+    title: 'New Shift Published',
+    message: `${shiftLabel} has been published to your schedule.`,
+    targetRef: { modelType: 'Shift', id: shift._id },
+  });
 };

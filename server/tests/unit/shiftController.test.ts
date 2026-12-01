@@ -2,7 +2,7 @@
  * @fileoverview Unit tests for auth routes, including login and password change functionality, ensuring correct authentication and authorization behavior.
  * @module tests/authRoutes.test.ts
  * @author Thomas Z McMahon <tz19453n@pace.edu>
- * @version 0.1
+ * @version 0.3
  */
 
 
@@ -24,6 +24,7 @@ import {
 import { Shift } from '../../src/models/shift';
 import * as validation from '../../src/utils/shiftValidation';
 import * as auditTrail from '../../src/utils/auditTrail';
+import * as scheduleEventTriggers from '../../src/utils/scheduleEventTriggers';
 
 const createMockRes = () => {
   const res: Partial<Response> = {};
@@ -37,6 +38,7 @@ describe('shiftController', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     vi.spyOn(auditTrail, 'recordAudit').mockResolvedValue();
+    vi.spyOn(scheduleEventTriggers, 'triggerShiftPublished').mockResolvedValue();
   });
 
   describe('createShift', () => {
@@ -355,6 +357,10 @@ describe('shiftController', () => {
       expect(draftShift.status).toBe('published');
       expect(draftShift.save).toHaveBeenCalledOnce();
       expect(res.status).toHaveBeenCalledWith(200);
+      expect(scheduleEventTriggers.triggerShiftPublished).toHaveBeenCalledWith(
+          draftShift,
+          undefined
+      );
     });
   });
 
