@@ -10,6 +10,7 @@ import {
   updateShift,
   removeAssignment,
   publishShift,
+  completeShift,
 } from "../../services/shiftService";
 import { getWorkstations } from "../../services/workstationService";
 import Layout from "../../components/Layout/Layout";
@@ -272,6 +273,18 @@ function ShiftDetails() {
       setPublishing(false);
     }
   }
+   async function handleCompleteShift() {
+     try {
+       await completeShift(shift._id);
+       toast.success("Shift completed.");
+       await refreshShift();
+     } catch (err) {
+       toast.error(
+         getErrorMessage(err, "Couldn't complete this shift. Please try again."),
+       );
+     } finally {
+     }
+   }
 
   // --- early returns: loading / error ---
   if (loading) {
@@ -348,7 +361,11 @@ function ShiftDetails() {
               gap: "10px",
             }}
           >
-            <button className="secondary-btn" onClick={openEditShiftModal} disabled={publishing}>
+            <button
+              className="secondary-btn"
+              onClick={openEditShiftModal}
+              disabled={publishing}
+            >
               Edit Shift
             </button>
 
@@ -377,6 +394,15 @@ function ShiftDetails() {
               >
                 {publishing && <CircularProgress size={16} color="inherit" />}
                 {publishing ? "Publishing..." : "Publish Shift"}
+              </button>
+            )}
+            {shift.status === "published" && (
+              <button
+                className="primary-btn"
+                onClick={handleCompleteShift}
+                style={{ display: "inline-flex", alignItems: "center", gap: 8 }}
+              >
+                Complete Shift
               </button>
             )}
           </div>
@@ -508,7 +534,11 @@ function ShiftDetails() {
                   className="primary-btn"
                   disabled={saving}
                   onClick={handleAddWorkstation}
-                  style={{ display: "inline-flex", alignItems: "center", gap: 8 }}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 8,
+                  }}
                 >
                   {saving && <CircularProgress size={16} color="inherit" />}
                   {saving ? "Saving..." : "Save"}
@@ -571,9 +601,15 @@ function ShiftDetails() {
                   className="primary-btn"
                   disabled={savingAssignment}
                   onClick={handleAssignWorker}
-                  style={{ display: "inline-flex", alignItems: "center", gap: 8 }}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 8,
+                  }}
                 >
-                  {savingAssignment && <CircularProgress size={16} color="inherit" />}
+                  {savingAssignment && (
+                    <CircularProgress size={16} color="inherit" />
+                  )}
                   {savingAssignment ? "Assigning..." : "Assign Worker"}
                 </button>
               </div>
@@ -664,7 +700,11 @@ function ShiftDetails() {
                   className="primary-btn"
                   disabled={savingEdit}
                   onClick={handleUpdateShift}
-                  style={{ display: "inline-flex", alignItems: "center", gap: 8 }}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 8,
+                  }}
                 >
                   {savingEdit && <CircularProgress size={16} color="inherit" />}
                   {savingEdit ? "Saving..." : "Save"}

@@ -1,12 +1,7 @@
 import api from "./api";
 
 export const getShifts = async (start, end) => {
-  const response = await api.get("/api/shifts", {
-    params: {
-      start,
-      end,
-    },
-  });
+  const response = await api.get("/api/shifts", {});
 
   return response.data;
 };
@@ -57,6 +52,11 @@ export const removeAssignment = async (shiftId, reqId, assignId) => {
 };
 export const publishShift = async (shiftId) => {
   const response = await api.post(`/api/shifts/${shiftId}/publish`);
+
+  return response.data;
+};
+export const completeShift = async (shiftId) => {
+  const response = await api.post(`/api/shifts/${shiftId}/complete`);
 
   return response.data;
 };
