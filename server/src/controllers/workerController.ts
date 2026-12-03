@@ -2,7 +2,7 @@
  * @fileoverview Controller for managing worker profiles and related operations.
  * @module controllers/workerController.ts
  * @author Thomas Z McMahon <tz19453n@pace.edu>
- * @version 0.6
+ * @version 0.7
  */
 
 import { Request, Response } from 'express';
@@ -22,6 +22,7 @@ import {
   resolveFutureWeekWindow,
   getClippedAssignmentMinutes,
   getFutureScheduledHoursForWorker,
+  getCompletedHoursForWorker,
 } from '../utils/workedHours';
 
 // ---------------------------------------------------------------------------
@@ -145,6 +146,52 @@ const getFutureScheduledMinutesMap = async (
   return minutesMap;
 };
 
+
+// ---------------------------------------------------------------------------
+// HELPER: Enrich a worker object with computed future scheduled hours and remaining weekly capacity
+// ---------------------------------------------------------------------------
+const getCompletedMinutesMap = async (
+  workerIds: mongoose.Types.ObjectId[],
+  weekStart: Date,
+  windowEnd: Date
+): Promise<Map<string, number>> => {
+  const minutesMap = new Map<string, number>();
+  if (workerIds.length === 0 || windowEnd <= weekStart) return minutesMap;
+
+  const idSet = new Set(workerIds.map((id) => id.toString()));
+
+  const shifts = await Shift.find(
+    {
+      status: 'completed',
+      startsAt: { $lt: windowEnd },
+      endsAt: { $gt: weekStart },
+      'workstationAssignments.assignments': {
+        $elemMatch: {
+          workerId: { $in: workerIds },
+          status: 'completed',
+          endsAt: { $gt: weekStart },
+          startsAt: { $lt: windowEnd },
+        },
+      },
+    },
+    { workstationAssignments: 1 }
+  ).lean();
+
+  for (const shift of shifts) {
+    for (const req of shift.workstationAssignments || []) {
+      for (const assignment of req.assignments || []) {
+        const wId = assignment.workerId?.toString();
+        if (wId && idSet.has(wId) && assignment.status === 'completed') {
+          const mins = getClippedAssignmentMinutes(assignment, weekStart, windowEnd);
+          minutesMap.set(wId, (minutesMap.get(wId) || 0) + mins);
+        }
+      }
+    }
+  }
+
+  return minutesMap;
+};
+
 // ---------------------------------------------------------------------------
 // HELPER: Attach computed future scheduled hours & remaining capacity to worker,
 // and strip accommodations unless caller is Manager or Admin (PROFILE-6 / BR-5)
@@ -152,14 +199,21 @@ const getFutureScheduledMinutesMap = async (
 const enrichWorkerWithHours = (
   workerObj: any,
   futureScheduledMinutes: number,
-  callerRole?: string
+  callerRole?: string,
+  completedMinutes?: number
 ) => {
   const futureScheduledHours = Number((futureScheduledMinutes / 60).toFixed(2));
-  const workedHours = Number(workerObj.workedHours ?? 0);
+  const resolvedCompletedMinutes =
+    completedMinutes !== undefined
+      ? completedMinutes
+      : Math.round(Number(workerObj.workedHours ?? 0) * 60);
+  const workedHours = Number((resolvedCompletedMinutes / 60).toFixed(2));
   const weeklyMaxHours = Number(workerObj.weeklyMaxHours ?? 40);
 
   const enriched: Record<string, any> = {
     ...workerObj,
+    workedMinutes: resolvedCompletedMinutes,
+    workedHours,
     currentScheduledMinutes: futureScheduledMinutes,
     currentScheduledHours: futureScheduledHours,
     remainingWeeklyCapacity: Number(
@@ -418,13 +472,22 @@ export const getWorkers = async (req: Request, res: Response): Promise<void> => 
     const total = result.totalCount[0]?.count || 0;
 
     // Batch-compute future scheduled minutes for the current page of workers
-    const { windowStart, windowEnd } = resolveFutureWeekWindow(start, end);
-    const workerIds = rawWorkers.map((w: any) => new mongoose.Types.ObjectId(w._id));
-    const minutesMap = await getFutureScheduledMinutesMap(workerIds, windowStart, windowEnd);
-    const callerRole = (req as any).user?.accountType;
+   const { weekStart, windowStart, windowEnd } = resolveFutureWeekWindow(start, end);
+   const workerIds = rawWorkers.map((w: any) => new mongoose.Types.ObjectId(w._id));
+   const [scheduledMinutesMap, completedMinutesMap] = await Promise.all([
+     getFutureScheduledMinutesMap(workerIds, windowStart, windowEnd),
+     getCompletedMinutesMap(workerIds, weekStart, windowEnd),
+   ]);
 
-    const workers = rawWorkers.map((w: any) =>
-      enrichWorkerWithHours(w, minutesMap.get(w._id.toString()) || 0, callerRole)
+const callerRole = (req as any).user?.accountType;
+
+const workers = rawWorkers.map((w: any) =>
+      enrichWorkerWithHours(
+        w,
+        scheduledMinutesMap.get(w._id.toString()) || 0,
+        callerRole,
+        completedMinutesMap.get(w._id.toString()) || 0
+      )
     );
 
     res.status(200).json({
@@ -433,6 +496,7 @@ export const getWorkers = async (req: Request, res: Response): Promise<void> => 
       totalPages: Math.ceil(total / limitNum),
       count: workers.length,
       scheduleWindow: {
+        weekStart: weekStart.toISOString(),
         start: windowStart.toISOString(),
         end: windowEnd.toISOString(),
       },
@@ -463,19 +527,32 @@ export const getWorkerById = async (req: Request, res: Response): Promise<void> 
       return;
     }
 
-    const { windowStart, windowEnd } = resolveFutureWeekWindow(start, end);
-    const { futureScheduledMinutes } = await getFutureScheduledHoursForWorker(
-      worker._id as mongoose.Types.ObjectId,
-      windowStart,
-      windowEnd
-    );
+    const { weekStart, windowStart, windowEnd } = resolveFutureWeekWindow(start, end);
+    const [{ futureScheduledMinutes }, { workedMinutes }] = await Promise.all([
+      getFutureScheduledHoursForWorker(
+        worker._id as mongoose.Types.ObjectId,
+        windowStart,
+        windowEnd
+      ),
+      getCompletedHoursForWorker(
+        worker._id as mongoose.Types.ObjectId,
+        weekStart,
+        windowEnd
+      ),
+    ]);
 
     res.status(200).json({
       scheduleWindow: {
+        weekStart: weekStart.toISOString(),
         start: windowStart.toISOString(),
         end: windowEnd.toISOString(),
       },
-      worker: enrichWorkerWithHours(worker, futureScheduledMinutes, (req as any).user?.accountType),
+      worker: enrichWorkerWithHours(
+        worker,
+        futureScheduledMinutes,
+        (req as any).user?.accountType,
+        workedMinutes
+      ),
     });
   } catch (error) {
     res.status(500).json({ message: 'Failed to retrieve worker.' });
@@ -630,7 +707,8 @@ export const updateWorkerWorkedHours = async (req: Request, res: Response): Prom
       worker: enrichWorkerWithHours(
         populatedWorker,
         futureScheduledMinutes,
-        (req as any).user?.accountType
+        (req as any).user?.accountType,
+        Math.round((existingWorker.workedHours ?? 0) * 60)
       ),
     });
   } catch (error: any) {

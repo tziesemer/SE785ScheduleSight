@@ -1,33 +1,52 @@
 /**
- * @fileoverview Utility helpers for calculating future scheduled hours within a timeframe.
+ * @fileoverview Utility helpers for calculating completed worked hours and future scheduled hours within a timeframe.
  * @module utils/workedHours.ts
  * @author Thomas Z McMahon <tz19453n@pace.edu>
- * @version 0.1
+ * @version 0.2
  */
 
 import mongoose from 'mongoose';
 import { Shift } from '../models/shift';
 
 /**
- * Returns [now, endOfCurrentUtcWeek] unless custom ISO bounds are supplied.
+ * Returns { weekStart, windowStart, windowEnd } for the target week.
  * Current UTC week runs Monday 00:00:00.000Z through Sunday 23:59:59.999Z.
+ * - weekStart: Monday 00:00:00.000Z (or custom ?start) — used for completed worked hours.
+ * - windowStart: max(now, weekStart) — used for future scheduled hours.
  */
 export const resolveFutureWeekWindow = (
   startParam?: unknown,
   endParam?: unknown
-): { windowStart: Date; windowEnd: Date } => {
+): { weekStart: Date; windowStart: Date; windowEnd: Date } => {
   const now = new Date();
-  const windowStart =
-    startParam && !Number.isNaN(new Date(String(startParam)).getTime())
-      ? new Date(Math.max(now.getTime(), new Date(String(startParam)).getTime()))
-      : now;
+  const hasValidStart =
+    startParam && !Number.isNaN(new Date(String(startParam)).getTime());
+
+  // Monday 00:00:00.000 UTC of the current week (Mon=1 .. Sun=0 -> offset 0 .. 6)
+  const day = now.getUTCDay();
+  const daysSinceMonday = day === 0 ? 6 : day - 1;
+  const defaultWeekStart = new Date(
+    Date.UTC(
+      now.getUTCFullYear(),
+      now.getUTCMonth(),
+      now.getUTCDate() - daysSinceMonday,
+      0,
+      0,
+      0,
+      0
+    )
+  );
+
+  const weekStart = hasValidStart ? new Date(String(startParam)) : defaultWeekStart;
+  const windowStart = hasValidStart
+    ? new Date(Math.max(now.getTime(), weekStart.getTime()))
+    : now;
 
   if (endParam && !Number.isNaN(new Date(String(endParam)).getTime())) {
-    return { windowStart, windowEnd: new Date(String(endParam)) };
+    return { weekStart, windowStart, windowEnd: new Date(String(endParam)) };
   }
 
   // Sunday 23:59:59.999 UTC of the current week (Mon=1 .. Sun=0)
-  const day = now.getUTCDay();
   const daysUntilSunday = day === 0 ? 0 : 7 - day;
   const windowEnd = new Date(
     Date.UTC(
@@ -41,7 +60,7 @@ export const resolveFutureWeekWindow = (
     )
   );
 
-  return { windowStart, windowEnd };
+  return { weekStart, windowStart, windowEnd };
 };
 
 /**
@@ -123,5 +142,56 @@ export const getFutureScheduledHoursForWorker = async (
   return {
     futureScheduledMinutes: totalMinutes,
     futureScheduledHours: Number((totalMinutes / 60).toFixed(2)),
+  };
+};
+
+/**
+ * Calculates completed worked minutes & hours for a single worker within [weekStart, windowEnd].
+ */
+export const getCompletedHoursForWorker = async (
+  workerId: mongoose.Types.ObjectId | string,
+  weekStart: Date,
+  windowEnd: Date
+): Promise<{ workedMinutes: number; workedHours: number }> => {
+  if (windowEnd <= weekStart) {
+    return { workedMinutes: 0, workedHours: 0 };
+  }
+
+  const workerObjectId = new mongoose.Types.ObjectId(String(workerId));
+
+  const shifts = await Shift.find(
+    {
+      status: 'completed',
+      startsAt: { $lt: windowEnd },
+      endsAt: { $gt: weekStart },
+      'workstationAssignments.assignments': {
+        $elemMatch: {
+          workerId: workerObjectId,
+          status: 'completed',
+          endsAt: { $gt: weekStart },
+          startsAt: { $lt: windowEnd },
+        },
+      },
+    },
+    { workstationAssignments: 1 }
+  ).lean();
+
+  let totalMinutes = 0;
+  for (const shift of shifts) {
+    for (const req of shift.workstationAssignments || []) {
+      for (const assignment of req.assignments || []) {
+        if (
+          assignment.workerId?.toString() === workerObjectId.toString() &&
+          assignment.status === 'completed'
+        ) {
+          totalMinutes += getClippedAssignmentMinutes(assignment, weekStart, windowEnd);
+        }
+      }
+    }
+  }
+
+  return {
+    workedMinutes: totalMinutes,
+    workedHours: Number((totalMinutes / 60).toFixed(2)),
   };
 };
