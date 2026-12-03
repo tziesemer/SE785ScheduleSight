@@ -48,6 +48,7 @@ function Schedules() {
                 end.setDate(end.getDate() + 30);
 
                 const response = await getShifts(start.toISOString(), end.toISOString());
+                response.sort((a, b) => new Date(b.startsAt) - new Date(a.startsAt));
                 setShifts(response || []);
             } catch (err) {
                 console.error(err);
@@ -132,6 +133,7 @@ function Schedules() {
                         <th>Date</th>
                         <th>Start</th>
                         <th>End</th>
+                        <th>Status</th>
                         <th>Workstations</th>
                     </tr>
                 </thead>
@@ -188,6 +190,9 @@ function Schedules() {
                                 )}
                             </td>
 
+                            <td style={{ textTransform: "capitalize" }}>
+                                {shift.status}
+                            </td>
                             <td>
                                 {shift.workstationAssignments?.map(
                                     (ws) => (
@@ -253,7 +258,7 @@ function Schedules() {
 
                     {shifts.length === 0 && (
                         <tr>
-                            <td colSpan={5} style={{ textAlign: "center" }}>
+                            <td colSpan={6} style={{ textAlign: "center" }}>
                                 No shifts in the next 30 days. Click "+ Create Shift" to add one.
                             </td>
                         </tr>
