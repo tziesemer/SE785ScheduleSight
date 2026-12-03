@@ -24,6 +24,9 @@ import { AuditLog } from '../../src/models/AuditLog';
 vi.mock('../../src/utils/emailService', () => ({
   sendWorkerWelcomeEmail: vi.fn().mockResolvedValue(undefined),
   sendScheduleNotificationEmail: vi.fn().mockResolvedValue(undefined),
+  sendNotificationEmail: vi.fn().mockResolvedValue(undefined),
+  sendPasswordResetEmail: vi.fn().mockResolvedValue(undefined),
+  sendAccountSetupEmail: vi.fn().mockResolvedValue(undefined),
 }));
 
 describe('ScheduleSight End-to-End API Integration Suite', () => {

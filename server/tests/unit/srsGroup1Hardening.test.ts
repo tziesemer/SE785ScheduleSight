@@ -3,9 +3,11 @@ import { Request, Response } from 'express';
 import mongoose from 'mongoose';
 
 vi.mock('../../src/utils/emailService', () => ({
+  sendWorkerWelcomeEmail: vi.fn().mockResolvedValue(undefined),
+  sendScheduleNotificationEmail: vi.fn().mockResolvedValue(undefined),
+  sendNotificationEmail: vi.fn().mockResolvedValue(undefined),
   sendPasswordResetEmail: vi.fn().mockResolvedValue(undefined),
   sendAccountSetupEmail: vi.fn().mockResolvedValue(undefined),
-  sendScheduleNotificationEmail: vi.fn().mockResolvedValue(undefined),
 }));
 
 vi.mock('../../src/utils/auditTrail', () => ({

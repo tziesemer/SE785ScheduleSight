@@ -1,8 +1,8 @@
 /**
- * @fileoverview Unit tests for workerController, covering worker CRUD, worked-hours tracking, proficiency updates, and soft deletion.
- * @module tests/workerController.test.ts
+ * @fileoverview Unit tests for workerController, covering worker CRUD, dynamic completed/scheduled hours tracking, proficiency updates, stats, and soft deletion.
+ * @module tests/unit/workerController.test.ts
  * @author Thomas Z McMahon <tz19453n@pace.edu>
- * @version 0.2
+ * @version 0.3
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -12,6 +12,10 @@ import type { Request, Response } from 'express';
 
 vi.mock('../../src/utils/emailService', () => ({
   sendWorkerWelcomeEmail: vi.fn().mockResolvedValue(undefined),
+  sendScheduleNotificationEmail: vi.fn().mockResolvedValue(undefined),
+  sendNotificationEmail: vi.fn().mockResolvedValue(undefined),
+  sendPasswordResetEmail: vi.fn().mockResolvedValue(undefined),
+  sendAccountSetupEmail: vi.fn().mockResolvedValue(undefined),
 }));
 
 import {
@@ -106,6 +110,8 @@ describe('workerController', () => {
         expect.objectContaining({
           worker: expect.objectContaining({
             userID: 'WRK-010',
+            workedMinutes: 0,
+            workedHours: 0,
             remainingWeeklyCapacity: 40,
           }),
         })
@@ -133,11 +139,14 @@ describe('workerController', () => {
   });
 
   describe('getWorkers', () => {
-    it('returns workers enriched with future scheduled hours and remaining capacity', async () => {
+    it('returns workers enriched with completed worked hours, future scheduled hours, and remaining capacity', async () => {
       const workerId = new mongoose.Types.ObjectId();
-      const futureStart = new Date(Date.now() + 24 * 60 * 60 * 1000);
-      const futureEnd = new Date(futureStart.getTime() + 8 * 60 * 60 * 1000); // 8 hours
-      const windowStart = new Date(futureStart.getTime() - 60 * 60 * 1000);
+      const now = Date.now();
+      const completedStart = new Date(now - 24 * 60 * 60 * 1000);
+      const completedEnd = new Date(completedStart.getTime() + 16 * 60 * 60 * 1000); // 16 hours completed
+      const futureStart = new Date(now + 24 * 60 * 60 * 1000);
+      const futureEnd = new Date(futureStart.getTime() + 8 * 60 * 60 * 1000); // 8 hours scheduled
+      const windowStart = new Date(completedStart.getTime() - 60 * 60 * 1000);
       const windowEnd = new Date(futureEnd.getTime() + 24 * 60 * 60 * 1000);
 
       vi.spyOn(Worker, 'aggregate').mockResolvedValue([
@@ -149,7 +158,7 @@ describe('workerController', () => {
               name: 'Jordan Smith',
               weeklyMinHours: 10,
               weeklyMaxHours: 40,
-              workedHours: 16,
+              workedHours: 0, // persisted field is 0; workedHours is computed from completed shifts
               proficiencies: [],
             },
           ],
@@ -157,25 +166,50 @@ describe('workerController', () => {
         },
       ]);
 
-      vi.spyOn(Shift, 'find').mockReturnValue({
-        lean: vi.fn().mockResolvedValue([
-          {
-            workstationAssignments: [
-              {
-                assignments: [
+      vi.spyOn(Shift, 'find').mockImplementation((filter?: any) => {
+        const isCompletedQuery = filter?.status === 'completed';
+        return {
+          lean: vi.fn().mockResolvedValue(
+            isCompletedQuery
+              ? [
                   {
-                    workerId,
-                    status: 'scheduled',
-                    startsAt: futureStart,
-                    endsAt: futureEnd,
-                    breakMinutes: 0,
+                    status: 'completed',
+                    workstationAssignments: [
+                      {
+                        assignments: [
+                          {
+                            workerId,
+                            status: 'completed',
+                            startsAt: completedStart,
+                            endsAt: completedEnd,
+                            breakMinutes: 0,
+                          },
+                        ],
+                      },
+                    ],
                   },
-                ],
-              },
-            ],
-          },
-        ]),
-      } as any);
+                ]
+              : [
+                  {
+                    status: 'published',
+                    workstationAssignments: [
+                      {
+                        assignments: [
+                          {
+                            workerId,
+                            status: 'scheduled',
+                            startsAt: futureStart,
+                            endsAt: futureEnd,
+                            breakMinutes: 0,
+                          },
+                        ],
+                      },
+                    ],
+                  },
+                ]
+          ),
+        } as any;
+      });
 
       const req = {
         query: {
@@ -192,9 +226,14 @@ describe('workerController', () => {
         expect.objectContaining({
           total: 1,
           count: 1,
+          scheduleWindow: expect.objectContaining({
+            weekStart: windowStart.toISOString(),
+            end: windowEnd.toISOString(),
+          }),
           workers: [
             expect.objectContaining({
               userID: 'WRK-001',
+              workedMinutes: 960,
               workedHours: 16,
               currentScheduledMinutes: 480,
               currentScheduledHours: 8,
@@ -221,6 +260,83 @@ describe('workerController', () => {
 
       expect(res.status).toHaveBeenCalledWith(404);
       expect(res.json).toHaveBeenCalledWith({ message: 'Worker not found.' });
+    });
+
+    it('returns single worker with dynamically computed completed workedMinutes/workedHours and scheduleWindow.weekStart', async () => {
+      const workerId = new mongoose.Types.ObjectId();
+      const now = Date.now();
+      const completedStart = new Date(now - 10 * 60 * 60 * 1000);
+      const completedEnd = new Date(now - 2 * 60 * 60 * 1000); // 8 hours completed
+      const windowStart = new Date(completedStart.getTime() - 60 * 60 * 1000);
+      const windowEnd = new Date(now + 24 * 60 * 60 * 1000);
+
+      vi.spyOn(Worker, 'findOne').mockReturnValue({
+        populate: vi.fn().mockReturnValue({
+          lean: vi.fn().mockResolvedValue({
+            _id: workerId,
+            userID: 'WRK-001',
+            name: 'Jordan Smith',
+            weeklyMaxHours: 40,
+            workedHours: 0,
+            proficiencies: [],
+          }),
+        }),
+      } as any);
+
+      vi.spyOn(Shift, 'find').mockImplementation((filter?: any) => {
+        const isCompletedQuery = filter?.status === 'completed';
+        return {
+          lean: vi.fn().mockResolvedValue(
+            isCompletedQuery
+              ? [
+                  {
+                    status: 'completed',
+                    workstationAssignments: [
+                      {
+                        assignments: [
+                          {
+                            workerId,
+                            status: 'completed',
+                            startsAt: completedStart,
+                            endsAt: completedEnd,
+                            breakMinutes: 30, // 450 mins = 7.5 hrs
+                          },
+                        ],
+                      },
+                    ],
+                  },
+                ]
+              : []
+          ),
+        } as any;
+      });
+
+      const req = {
+        params: { id: 'WRK-001' },
+        query: { start: windowStart.toISOString(), end: windowEnd.toISOString() },
+        user: { accountType: 'Manager' },
+      } as unknown as Request;
+      const res = createMockRes();
+
+      await getWorkerById(req, res);
+
+      expect(res.status).toHaveBeenCalledWith(200);
+      expect(res.json).toHaveBeenCalledWith(
+        expect.objectContaining({
+          scheduleWindow: expect.objectContaining({
+            weekStart: windowStart.toISOString(),
+            end: windowEnd.toISOString(),
+          }),
+          worker: expect.objectContaining({
+            userID: 'WRK-001',
+            workedMinutes: 450,
+            workedHours: 7.5,
+            currentScheduledMinutes: 0,
+            currentScheduledHours: 0,
+            remainingWeeklyCapacity: 32.5,
+          }),
+        })
+      );
     });
   });
 
@@ -306,6 +422,7 @@ describe('workerController', () => {
         expect.objectContaining({
           worker: expect.objectContaining({
             workedHours: 24.5,
+            workedMinutes: 1470,
             remainingWeeklyCapacity: 15.5,
           }),
         })
@@ -528,5 +645,4 @@ describe('workerController', () => {
       });
     });
   });
-
 });

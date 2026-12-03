@@ -23,6 +23,9 @@ import Account from '../../src/models/Account';
 vi.mock('../../src/utils/emailService', () => ({
   sendWorkerWelcomeEmail: vi.fn().mockResolvedValue(undefined),
   sendScheduleNotificationEmail: vi.fn().mockResolvedValue(undefined),
+  sendNotificationEmail: vi.fn().mockResolvedValue(undefined),
+  sendPasswordResetEmail: vi.fn().mockResolvedValue(undefined),
+  sendAccountSetupEmail: vi.fn().mockResolvedValue(undefined),
 }));
 
 describe('ScheduleSight Integration: Edge Cases, Conflicts & Time-Off Mutations', () => {
@@ -332,7 +335,8 @@ describe('ScheduleSight Integration: Edge Cases, Conflicts & Time-Off Mutations'
       })
       .expect(200);
 
+    expect(workerAfter.body.worker.workedHours).toBe(0);
     expect(workerAfter.body.worker.currentScheduledHours).toBe(0);
-    expect(workerAfter.body.worker.remainingWeeklyCapacity).toBe(27.5);
+    expect(workerAfter.body.worker.remainingWeeklyCapacity).toBe(40);
   });
 });

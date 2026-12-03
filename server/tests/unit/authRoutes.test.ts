@@ -12,6 +12,15 @@ import mongoose from 'mongoose';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import express from 'express';
+
+vi.mock('../../src/utils/emailService', () => ({
+  sendWorkerWelcomeEmail: vi.fn().mockResolvedValue(undefined),
+  sendScheduleNotificationEmail: vi.fn().mockResolvedValue(undefined),
+  sendNotificationEmail: vi.fn().mockResolvedValue(undefined),
+  sendPasswordResetEmail: vi.fn().mockResolvedValue(undefined),
+  sendAccountSetupEmail: vi.fn().mockResolvedValue(undefined),
+}));
+
 import authRouter from '../../src/routes/auth';
 import Account from '../../src/models/Account';
 import * as auditTrail from '../../src/utils/auditTrail';
