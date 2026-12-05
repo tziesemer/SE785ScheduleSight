@@ -9,6 +9,14 @@ export async function getWorkers(filters = {}) {
   return response.data.workers;
 }
 
+export async function getWorkersWithWindow(filters = {}) {
+  const response = await api.get("/api/workers", { params: filters });
+  return {
+    workers: response.data.workers,
+    scheduleWindow: response.data.scheduleWindow,
+  };
+}
+
 export async function getWorkerById(id) {
   const response = await api.get(`/api/workers/${id}`);
   return response.data.worker;

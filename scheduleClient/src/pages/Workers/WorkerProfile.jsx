@@ -24,7 +24,7 @@ import AppButton from "../../components/common/AppButton";
 import PageLoader from "../../components/common/PageLoader";
 import WorkerFormDialog from "./WorkerFormDialog";
 import { getWorkerById, deleteWorker } from "../../services/workerService";
-import { getHoursStatus } from "../../utils/workerHours";
+import { getHoursStatus, getProjectedHours } from "../../utils/workerHours";
 import { getErrorMessage } from "../../utils/getErrorMessage";
 
 // One "label: value" line. Used in every section, so it lives in one place.
@@ -185,19 +185,23 @@ function WorkerProfile() {
           <InfoRow label="Employee ID">{worker.userID}</InfoRow>
         </Section>
 
-        <Section title="Hours">
+        <Section title="Hours (this week)">
           <InfoRow label="Weekly range">
             {worker.weeklyMinHours}-{worker.weeklyMaxHours} hours
           </InfoRow>
 
-          <InfoRow label="Scheduled this week">
-            {worker.currentScheduledHours} hours
-            {getHoursStatus(worker) === "over" && <Chip label="Over max" color="error" size="small" sx={{ ml: 1 }} />}
-            {getHoursStatus(worker) === "under" && <Chip label="Under min" color="warning" size="small" sx={{ ml: 1 }} />}
+          <InfoRow label="Worked">
+            {worker.workedHours ?? 0} hours
           </InfoRow>
 
-          <InfoRow label="Hours worked">
-            {worker.workedHours} hours
+          <InfoRow label="Upcoming">
+            {worker.currentScheduledHours ?? 0} hours
+          </InfoRow>
+
+          <InfoRow label="Week total">
+            {getProjectedHours(worker)} hours
+            {getHoursStatus(worker) === "over" && <Chip label="Over max" color="error" size="small" sx={{ ml: 1 }} />}
+            {getHoursStatus(worker) === "under" && <Chip label="Under min" color="warning" size="small" sz={{ ml: 1 }} />}
           </InfoRow>
         </Section>
 
