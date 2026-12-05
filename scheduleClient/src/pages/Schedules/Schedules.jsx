@@ -13,6 +13,13 @@ import "../../styles/schedules.css";
 import Layout from "../../components/Layout/Layout";
 import PageLoader from "../../components/common/PageLoader";
 import { getErrorMessage } from "../../utils/getErrorMessage";
+import ShiftTimeFields from "../../components/common/ShiftTimeFields";
+import { EMPTY_SHIFT_TIMES, buildShiftTimes } from "../../utils/shiftTime"
+
+const EMPTY_FORM = {
+    name: "",
+    ...EMPTY_SHIFT_TIMES,
+};
 
 function Schedules() {
     const navigate = useNavigate();
@@ -25,12 +32,7 @@ function Schedules() {
     const [error, setError] = useState(null); // the shift list failed to load
     const [creating, setCreating] = useState(false); // the Create button is saving
 
-    const [formData, setFormData] = useState({
-        name: "",
-        date: "",
-        startTime: "",
-        endTime: "",
-    });
+    const [formData, setFormData] = useState(EMPTY_FORM);
 
     const [reloadKey, setReloadKey] = useState(0);
     const reload = () => setReloadKey((k) => k + 1);
@@ -60,25 +62,14 @@ function Schedules() {
     }, [reloadKey]);
 
     const resetForm = () => {
-        setFormData({
-            name: "",
-            date: "",
-            startTime: "",
-            endTime: "",
-        });
+        setFormData(EMPTY_FORM);
     };
 
     const handleCreateShift = async () => {
-        if (!formData.name.trim() || !formData.date || !formData.startTime || !formData.endTime) {
-            toast.error("Please fill in the shift name, date, start time, and end time.");
-            return;
-        }
+        const times = buildShiftTimes(formData);
 
-        const startsAt = new Date(`${formData.date}T${formData.startTime}`);
-        const endsAt = new Date(`${formData.date}T${formData.endTime}`);
-
-        if (endsAt <= startsAt) {
-            toast.error("End time must be after start time.");
+        if (!formData.name.trim() || !times) {
+            toast.error("Please fill in the shift name, start date and hour, and duration.");
             return;
         }
 
@@ -86,8 +77,8 @@ function Schedules() {
         try {
             await createShift({
                 name: formData.name.trim(),
-                startsAt: startsAt.toISOString(),
-                endsAt: endsAt.toISOString(),
+                startsAt: times.startsAt.toISOString(),
+                endsAt: times.endsAt.toISOString(),
                 timezone: "America/New_York",
             });
 
@@ -270,79 +261,29 @@ function Schedules() {
                         </h2>
 
                         <div className="form-group">
-                            <label>
-                                Shift Name
-                            </label>
+                            <label htmlFor="shift-name">Shift Name</label>
 
                             <input
+                                id="shift-name"
                                 value={formData.name}
                                 onChange={(e) =>
                                     setFormData({
                                         ...formData,
-                                        name:
-                                            e.target.value,
+                                        name: e.target.value,
                                     })
                                 }
                             />
                         </div>
 
-                        <div className="form-group">
-                            <label>Date</label>
-
-                            <input
-                                type="date"
-                                value={
-                                    formData.date
-                                }
-                                onChange={(e) =>
-                                    setFormData({
-                                        ...formData,
-                                        date:
-                                            e.target.value,
-                                    })
-                                }
-                            />
-                        </div>
-
-                        <div className="form-group">
-                            <label>
-                                Start Time
-                            </label>
-
-                            <input
-                                type="time"
-                                value={
-                                    formData.startTime
-                                }
-                                onChange={(e) =>
-                                    setFormData({
-                                        ...formData,
-                                        startTime:
-                                            e.target.value,
-                                    })
-                                }
-                            />
-                        </div>
-
-                        <div className="form-group">
-                            <label>
-                                End Time
-                            </label>
-
-                            <input
-                                type="time"
-                                value={
-                                    formData.endTime
-                                }
-                                onChange={(e) =>
-                                    setFormData({
-                                        ...formData,
-                                        endTime:
-                                            e.target.value,
-                                    })
-                                }
-                            />
-                        </div>
+                        <ShiftTimeFields
+                            values={formData}
+                            onChange={(changes) =>
+                                setFormData({
+                                    ...formData,
+                                    ...changes,
+                                })
+                            }
+                        />
 
                         <div className="modal-actions">
                             <button
