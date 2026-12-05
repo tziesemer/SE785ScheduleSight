@@ -421,3 +421,32 @@
   opacity: .6;
   cursor: not-allowed;
 }
+
+/* --- Create Shift: start + duration rows --- */
+.time-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.form-group .time-row select {
+  flex: 1 1 0;
+  min-width: 0;
+  width: auto;
+  background-color: white;
+}
+
+.time-row-spaced {
+  margin-top: 8px;
+}
+
+.time-row-text {
+  white-space: nowrap;
+  color: #374151;
+}
+
+.shift-end-text {
+  margin: 0 0 8px;
+  color: #6b7280;
+  font-size: 14px;
+}
