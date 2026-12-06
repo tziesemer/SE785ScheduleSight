@@ -301,11 +301,16 @@ export const addWorkerAssignment = async (req: AuthRequest, res: Response): Prom
       workstationId: workstationAssignment.workstationId,
     });
 
-    const sameShiftConflict = workstationAssignment.assignments.some((assignment: any) => {
-      if (assignment.status === 'cancelled') return false;
-      if (assignment.workerId.toString() !== workerId.toString()) return false;
-      return new Date(startsAt) < new Date(assignment.endsAt) && new Date(endsAt) > new Date(assignment.startsAt);
-    });
+    const sameShiftConflict = shift.workstationAssignments.some((wsReq: any) =>
+      wsReq.assignments.some((assignment: any) => {
+        if (['cancelled', 'no_show'].includes(assignment.status)) return false;
+        if (assignment.workerId.toString() !== workerId.toString()) return false;
+        return (
+          new Date(startsAt) < new Date(assignment.endsAt) &&
+          new Date(endsAt) > new Date(assignment.startsAt)
+        );
+      })
+    );
 
     if (sameShiftConflict) {
       res.status(409).json({ message: 'Worker already has an overlapping assignment in this shift.' });
