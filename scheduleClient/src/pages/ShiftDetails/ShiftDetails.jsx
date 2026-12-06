@@ -20,14 +20,13 @@ import { toast } from "react-toastify";
 import { getWorkers } from "../../services/workerService";
 import { getErrorMessage } from "../../utils/getErrorMessage";
 import { FaTrashAlt } from "react-icons/fa";
-
-// Turns an ISO date string into the "YYYY-MM-DDTHH:mm" format that <input type="datetime-local"> expects (in the browser's local time).
-function formatForDateTimeLocal(dateString) {
-  const date = new Date(dateString);
-  const offset = date.getTimezoneOffset();
-  const localDate = new Date(date.getTime() - offset * 60000);
-  return localDate.toISOString().slice(0, 16);
-}
+import ShiftTimeFields from "../../components/common/ShiftTimeFields";
+import {
+  EMPTY_SHIFT_TIMES,
+  buildShiftTimes,
+  shiftTimesFromDates,
+  formatShiftRange,
+ } from "../../utils/shiftTime";
 
 function ShiftDetails() {
   const { id } = useParams();
@@ -53,8 +52,7 @@ function ShiftDetails() {
   const [showWorkstationModal, setShowWorkstationModal] = useState(false);
   const [selectedWorkstation, setSelectedWorkstation] = useState("");
   const [requiredWorkers, setRequiredWorkers] = useState(1);
-  const [workstationStartTime, setWorkstationStartTime] = useState("");
-  const [workstationEndTime, setWorkstationEndTime] = useState("");
+  const [workstationTimes, setWorkstationTimes] = useState(EMPTY_SHIFT_TIMES);
 
   // --- Assign Worker modal ---
   const [showAssignModal, setShowAssignModal] = useState(false);
@@ -67,9 +65,8 @@ function ShiftDetails() {
   const [showEditModal, setShowEditModal] = useState(false);
   const [editShift, setEditShift] = useState({
     name: "",
-    startsAt: "",
-    endsAt: "",
     status: "draft",
+    ...EMPTY_SHIFT_TIMES,
   });
 
   // --- first load (and again if the :id in the URL changes) ---
@@ -188,20 +185,26 @@ function ShiftDetails() {
   function openEditShiftModal() {
     setEditShift({
       name: shift.name,
-      startsAt: formatForDateTimeLocal(shift.startsAt),
-      endsAt: formatForDateTimeLocal(shift.endsAt),
       status: shift.status,
+      ...shiftTimesFromDates(shift.startsAt, shift.endsAt),
     });
     setShowEditModal(true);
   }
 
   async function handleUpdateShift() {
+    const times = buildShiftTimes(editShift);
+
+    if (!editShift.name.trim() || !times) {
+      toast.error("Please fill in the shift name, start date and hour, and duration.");
+      return;
+    }
+
     setSavingEdit(true);
     try {
       await updateShift(shift._id, {
-        name: editShift.name,
-        startsAt: new Date(editShift.startsAt).toISOString(),
-        endsAt: new Date(editShift.endsAt).toISOString(),
+        name: editShift.name.trim(),
+        startsAt: times.startsAt.toISOString(),
+        endsAt: times.endsAt.toISOString(),
         status: editShift.status,
       });
 
@@ -222,20 +225,33 @@ function ShiftDetails() {
       return;
     }
 
+    const times = buildShiftTimes(workstationTimes);
+
+    if (!times) {
+      toast.error("Please fill in the start date and hour, and duration.");
+      return;
+    }
+
+    const shiftStart = new Date(shift.startsAt);
+    const shiftEnd = new Date(shift.endsAt);
+
+    if (times.startsAt < shiftStart || times.endsAt > shiftEnd) {
+      toast.error(`Workstation hours must fall within the shift: ${formatShiftRange(shiftStart, shiftEnd)}`);
+      return;
+    }
+
     setSaving(true);
     try {
       await addWorkstationRequirement(shift._id, {
         workstationId: selectedWorkstation,
         requiredWorkers: Number(requiredWorkers),
-        startsAt: new Date(workstationStartTime).toISOString(),
-        endsAt: new Date(workstationEndTime).toISOString(),
+        startsAt: times.startsAt.toISOString(),
+        endsAt: times.endsAt.toISOString(),
       });
 
       toast.success("Workstation added.");
       setSelectedWorkstation("");
       setRequiredWorkers(1);
-      setWorkstationStartTime("");
-      setWorkstationEndTime("");
       setShowWorkstationModal(false);
       await refreshShift();
     } catch (err) {
@@ -372,9 +388,7 @@ function ShiftDetails() {
             <button
               className="primary-btn"
               onClick={() => {
-                setWorkstationStartTime(formatForDateTimeLocal(shift.startsAt));
-
-                setWorkstationEndTime(formatForDateTimeLocal(shift.endsAt));
+                setWorkstationTimes(shiftTimesFromDates(shift.startsAt, shift.endsAt));
                 setShowWorkstationModal(true);
               }}
             >
@@ -502,25 +516,18 @@ function ShiftDetails() {
                   onChange={(e) => setRequiredWorkers(e.target.value)}
                 />
               </div>
-              <div className="form-group">
-                <label>Start Time</label>
+              
+              <ShiftTimeFields
+                startLabel="Start"
+                values={workstationTimes}
+                onChange={(changes) =>
+                  setWorkstationTimes({
+                    ...workstationTimes,
+                    ...changes,
+                  })
+                }
+              />
 
-                <input
-                  type="datetime-local"
-                  value={workstationStartTime}
-                  onChange={(e) => setWorkstationStartTime(e.target.value)}
-                />
-              </div>
-
-              <div className="form-group">
-                <label>End Time</label>
-
-                <input
-                  type="datetime-local"
-                  value={workstationEndTime}
-                  onChange={(e) => setWorkstationEndTime(e.target.value)}
-                />
-              </div>
               <div className="modal-actions">
                 <button
                   className="secondary-btn"
@@ -622,9 +629,10 @@ function ShiftDetails() {
               <h2>Edit Shift</h2>
 
               <div className="form-group">
-                <label>Shift Name</label>
+                <label htmlFor="shift-name">Shift Name</label>
 
                 <input
+                  id="shift-name"
                   value={editShift.name}
                   onChange={(e) =>
                     setEditShift({
@@ -635,35 +643,15 @@ function ShiftDetails() {
                 />
               </div>
 
-              <div className="form-group">
-                <label>Start Time</label>
-
-                <input
-                  type="datetime-local"
-                  value={editShift.startsAt}
-                  onChange={(e) =>
-                    setEditShift({
-                      ...editShift,
-                      startsAt: e.target.value,
-                    })
-                  }
-                />
-              </div>
-
-              <div className="form-group">
-                <label>End Time</label>
-
-                <input
-                  type="datetime-local"
-                  value={editShift.endsAt}
-                  onChange={(e) =>
-                    setEditShift({
-                      ...editShift,
-                      endsAt: e.target.value,
-                    })
-                  }
-                />
-              </div>
+              <ShiftTimeFields
+                values={editShift}
+                onChange={(changes) =>
+                  setEditShift({
+                    ...editShift,
+                    ...changes,
+                  })
+                }
+              />
 
               <div className="form-group">
                 <label>Status</label>
