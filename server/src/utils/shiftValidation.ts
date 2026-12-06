@@ -186,6 +186,52 @@ export const workerHasConflictInOtherShift = async ({
   return Boolean(conflictingShift);
 };
 
+export const workerHasAssignmentConflict = async ({
+  workerId,
+  startsAt,
+  endsAt,
+  excludeAssignmentIds = [],
+  session,
+}: {
+  workerId: string | mongoose.Types.ObjectId;
+  startsAt: string | Date;
+  endsAt: string | Date;
+  excludeAssignmentIds?: (string | mongoose.Types.ObjectId)[];
+  session?: mongoose.ClientSession;
+}): Promise<boolean> => {
+  const excludedSet = new Set(excludeAssignmentIds.map((id) => String(id)));
+
+  const query = Shift.find({
+    status: { $nin: ['cancelled'] },
+    'workstationAssignments.assignments': {
+      $elemMatch: {
+        workerId: new mongoose.Types.ObjectId(String(workerId)),
+        status: { $nin: ['cancelled', 'no_show'] },
+        startsAt: { $lt: new Date(endsAt) },
+        endsAt: { $gt: new Date(startsAt) },
+      },
+    },
+  }).select('workstationAssignments.assignments');
+
+  if (session) query.session(session);
+  const candidateShifts = await query;
+
+  for (const shift of candidateShifts) {
+    for (const wsReq of shift.workstationAssignments) {
+      for (const assign of wsReq.assignments) {
+        if (excludedSet.has(String(assign._id))) continue;
+        if (['cancelled', 'no_show'].includes(assign.status)) continue;
+        if (String(assign.workerId) !== String(workerId)) continue;
+        if (rangesOverlap(startsAt, endsAt, assign.startsAt, assign.endsAt)) {
+          return true;
+        }
+      }
+    }
+  }
+
+  return false;
+};
+
 export const exceedsWorkstationCapacity = ({
   assignments,
   candidateAssignment,

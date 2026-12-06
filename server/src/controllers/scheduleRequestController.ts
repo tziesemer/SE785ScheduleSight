@@ -17,6 +17,7 @@ import {
   triggerSwapInitiated,
   triggerPeerSwapResponse
 } from '../utils/scheduleEventTriggers';
+import { validateWorkerForWorkstation, workerHasAssignmentConflict } from '../utils/shiftValidation';
 
 // ---------------------------------------------------------------------------
 // 1. GET ELIGIBLE PEERS FOR SWAP
@@ -201,6 +202,8 @@ export const createSwapRequest = async (req: Request, res: Response): Promise<vo
       return;
     }
 
+    
+
     const [requesterShift, targetShift] = await Promise.all([
       Shift.findById(requesterShiftId),
       Shift.findById(targetShiftId),
@@ -232,6 +235,53 @@ export const createSwapRequest = async (req: Request, res: Response): Promise<vo
       });
       return;
     }
+
+    if (String(requesterWorker._id) === String(targetWorker._id)) {
+  res.status(400).json({ message: 'Cannot swap shifts with yourself.' });
+  return;
+}
+
+// 1. Validate workstation proficiencies & accommodations for both workers
+await Promise.all([
+  validateWorkerForWorkstation({
+    workerId: targetWorker._id,
+    workstationId: requesterRequirement.workstationId,
+  }),
+  validateWorkerForWorkstation({
+    workerId: requesterWorker._id,
+    workstationId: targetRequirement.workstationId,
+  }),
+]);
+
+// 2. Ensure neither worker ends up with an overlapping shift or workstation assignment
+const [targetConflict, requesterConflict] = await Promise.all([
+  workerHasAssignmentConflict({
+    workerId: targetWorker._id,
+    startsAt: requesterAssignmentRecord.startsAt,
+    endsAt: requesterAssignmentRecord.endsAt,
+    excludeAssignmentIds: [targetAssignmentRecord._id],
+  }),
+  workerHasAssignmentConflict({
+    workerId: requesterWorker._id,
+    startsAt: targetAssignmentRecord.startsAt,
+    endsAt: targetAssignmentRecord.endsAt,
+    excludeAssignmentIds: [requesterAssignmentRecord._id],
+  }),
+]);
+
+if (targetConflict) {
+  res.status(409).json({
+    message: 'Target worker already has an overlapping assignment during the requested shift.',
+  });
+  return;
+}
+
+if (requesterConflict) {
+  res.status(409).json({
+    message: 'You already have an overlapping assignment during the target shift.',
+  });
+  return;
+}
 
     // Swaps begin in 'peer_pending' status until accepted by peer
     const newSwap = await ScheduleRequest.create({
