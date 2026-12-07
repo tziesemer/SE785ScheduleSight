@@ -10,6 +10,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import mongoose from 'mongoose';
 import type { Request, Response } from 'express';
+import * as validation from '../../src/utils/shiftValidation';
 
 vi.mock('../../src/utils/emailService', () => ({
   sendWorkerWelcomeEmail: vi.fn().mockResolvedValue(undefined),
@@ -176,6 +177,9 @@ describe('scheduleRequestController', () => {
       const reqAssignId = new mongoose.Types.ObjectId();
       const tgtReqId = new mongoose.Types.ObjectId();
       const tgtAssignId = new mongoose.Types.ObjectId();
+
+      vi.spyOn(validation, 'validateWorkerForWorkstation').mockResolvedValue({} as any);
+      vi.spyOn(validation, 'workerHasAssignmentConflict').mockResolvedValue(false);
 
       vi.spyOn(Worker, 'findOne')
         .mockResolvedValueOnce({ _id: requesterId } as any)

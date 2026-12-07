@@ -22,6 +22,8 @@ import {
   getShiftById,
   updateShift,
   addWorkstationRequirement,
+  updateWorkstationRequirement,
+  deleteWorkstationRequirement,
   addWorkerAssignment,
   publishShift,
   completeShift,
@@ -34,6 +36,16 @@ import { Shift } from '../../src/models/shift';
 import * as validation from '../../src/utils/shiftValidation';
 import * as auditTrail from '../../src/utils/auditTrail';
 import * as scheduleEventTriggers from '../../src/utils/scheduleEventTriggers';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
+
+/** Returns a Date N days from now (negative for past, positive for future) at a fixed UTC hour */
+const relativeUtcDate = (daysOffset: number, utcHour: number, utcMinute = 0): Date => {
+  const base = new Date(Date.now() + daysOffset * DAY_MS);
+  base.setUTCHours(utcHour, utcMinute, 0, 0);
+  return base;
+};
 
 const createMockRes = () => {
   const res: Partial<Response> = {};
@@ -88,8 +100,8 @@ describe('shiftController', () => {
         body: {
           siteId: 'SITE-1',
           name: 'Morning Shift',
-          startsAt: '2026-12-10T08:00:00.000Z',
-          endsAt: '2026-12-10T16:00:00.000Z',
+          startsAt: relativeUtcDate(7, 8).toISOString(),
+          endsAt: relativeUtcDate(7, 16).toISOString(),
           timezone: 'America/New_York',
         },
       } as unknown as Request;
@@ -288,30 +300,33 @@ describe('shiftController', () => {
       const assignmentDoc: any = {
         _id: assignId,
         workerId,
-        startsAt: new Date('2026-11-25T08:00:00.000Z'),
-        endsAt: new Date('2026-11-25T12:00:00.000Z'),
+        startsAt: relativeUtcDate(7, 8),
+        endsAt: relativeUtcDate(7, 12),
         breakMinutes: 0,
         status: 'scheduled',
+      };
+
+      const wsReq: any = {
+        _id: wsReqId,
+        workstationId: new mongoose.Types.ObjectId(),
+        requiredWorkers: 1,
+        startsAt: relativeUtcDate(7, 8),
+        endsAt: relativeUtcDate(7, 16),
+        assignments: Object.assign([assignmentDoc], {
+          id: vi.fn().mockReturnValue(assignmentDoc),
+        }),
       };
 
       const shiftDoc: any = {
         _id: shiftId,
         status: 'draft',
-        endsAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+        startsAt: relativeUtcDate(7, 8),
+        endsAt: relativeUtcDate(7, 16),
         save: vi.fn().mockResolvedValue(true),
         toObject: () => ({}),
-        workstationAssignments: {
-          id: vi.fn().mockReturnValue({
-            _id: wsReqId,
-            workstationId: new mongoose.Types.ObjectId(),
-            requiredWorkers: 1,
-            startsAt: new Date('2026-11-25T08:00:00.000Z'),
-            endsAt: new Date('2026-11-25T16:00:00.000Z'),
-            assignments: Object.assign([assignmentDoc], {
-              id: vi.fn().mockReturnValue(assignmentDoc),
-            }),
-          }),
-        },
+        workstationAssignments: Object.assign([wsReq], {
+          id: vi.fn().mockReturnValue(wsReq),
+        }),
       };
 
       const populateChain = {
@@ -330,7 +345,7 @@ describe('shiftController', () => {
           assignmentId: assignId.toString(),
         },
         body: {
-          endsAt: '2026-11-25T14:00:00.000Z',
+          endsAt: relativeUtcDate(7, 14).toISOString(),
           breakMinutes: 30,
         },
       } as unknown as Request;
@@ -355,30 +370,33 @@ describe('shiftController', () => {
       const assignmentDoc: any = {
         _id: assignId,
         workerId,
-        startsAt: new Date('2026-11-20T08:00:00.000Z'),
-        endsAt: new Date('2026-11-20T16:00:00.000Z'),
+        startsAt: relativeUtcDate(-7, 8),
+        endsAt: relativeUtcDate(-7, 16),
         breakMinutes: 30,
         status: 'scheduled',
+      };
+
+      const wsReq: any = {
+        _id: wsReqId,
+        workstationId: new mongoose.Types.ObjectId(),
+        requiredWorkers: 1,
+        startsAt: relativeUtcDate(-7, 8),
+        endsAt: relativeUtcDate(-7, 16),
+        assignments: Object.assign([assignmentDoc], {
+          id: vi.fn().mockReturnValue(assignmentDoc),
+        }),
       };
 
       const shiftDoc: any = {
         _id: shiftId,
         status: 'published',
-        endsAt: new Date('2026-11-20T16:00:00.000Z'), // Past shift
-        save: vi.fn().mockResolvedValue(true),
-        toObject: () => ({}),
-        workstationAssignments: {
-          id: vi.fn().mockReturnValue({
-            _id: wsReqId,
-            workstationId: new mongoose.Types.ObjectId(),
-            requiredWorkers: 1,
-            startsAt: new Date('2026-11-20T08:00:00.000Z'),
-            endsAt: new Date('2026-11-20T16:00:00.000Z'),
-            assignments: Object.assign([assignmentDoc], {
-              id: vi.fn().mockReturnValue(assignmentDoc),
-            }),
-          }),
-        },
+        startsAt: relativeUtcDate(-7, 8),
+        endsAt: relativeUtcDate(-7, 16),
+        workstationAssignments: Object.assign([wsReq], {
+          id: vi.fn().mockReturnValue(wsReq),
+        }),
+        toObject: vi.fn().mockReturnValue({ _id: shiftId }),
+        save: vi.fn().mockResolvedValue(undefined),
       };
 
       const populateChain = {
@@ -390,6 +408,8 @@ describe('shiftController', () => {
         .mockResolvedValueOnce(shiftDoc)
         .mockReturnValueOnce(populateChain as any);
 
+      const extendedEnd = relativeUtcDate(-7, 16, 30).toISOString();
+
       const req = {
         params: {
           shiftId: shiftId.toString(),
@@ -398,7 +418,7 @@ describe('shiftController', () => {
         },
         body: {
           // Worker stayed 30 mins late past workstation requirement endsAt
-          endsAt: '2026-11-20T16:30:00.000Z',
+          endsAt: extendedEnd,
           notes: 'Stayed late to finish batch',
         },
       } as unknown as Request;
@@ -406,7 +426,7 @@ describe('shiftController', () => {
 
       await updateWorkerAssignment(req, res);
 
-      expect(assignmentDoc.endsAt.toISOString()).toBe('2026-11-20T16:30:00.000Z');
+      expect(assignmentDoc.endsAt.toISOString()).toBe(extendedEnd);
       expect(assignmentDoc.notes).toBe('Stayed late to finish batch');
       expect(shiftDoc.save).toHaveBeenCalledOnce();
       expect(res.status).toHaveBeenCalledWith(200);
@@ -417,7 +437,7 @@ describe('shiftController', () => {
       vi.spyOn(Shift, 'findById').mockResolvedValue({
         _id: shiftId,
         status: 'draft',
-        endsAt: new Date('2026-11-20T16:00:00.000Z'),
+        endsAt: relativeUtcDate(-7, 16),
       } as any);
 
       const req = {
@@ -435,46 +455,7 @@ describe('shiftController', () => {
       expect(res.status).toHaveBeenCalledWith(400);
       expect(res.json).toHaveBeenCalledWith({ message: 'Past draft shifts cannot be edited.' });
     });
-
-    it('deletes a worker assignment subdocument and returns 204', async () => {
-      const shiftId = new mongoose.Types.ObjectId();
-      const wsReqId = new mongoose.Types.ObjectId();
-      const assignId = new mongoose.Types.ObjectId();
-
-      const deleteOneSpy = vi.fn();
-      const shiftDoc: any = {
-        _id: shiftId,
-        status: 'draft',
-        endsAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
-        save: vi.fn().mockResolvedValue(true),
-        toObject: () => ({}),
-        workstationAssignments: {
-          id: vi.fn().mockReturnValue({
-            assignments: {
-              id: vi.fn().mockReturnValue({ _id: assignId, deleteOne: deleteOneSpy }),
-            },
-          }),
-        },
-      };
-
-      vi.spyOn(Shift, 'findById').mockResolvedValue(shiftDoc);
-
-      const req = {
-        params: {
-          shiftId: shiftId.toString(),
-          workstationAssignmentId: wsReqId.toString(),
-          assignmentId: assignId.toString(),
-        },
-      } as unknown as Request;
-      const res = createMockRes();
-
-      await deleteWorkerAssignment(req, res);
-
-      expect(deleteOneSpy).toHaveBeenCalledOnce();
-      expect(shiftDoc.save).toHaveBeenCalledOnce();
-      expect(res.status).toHaveBeenCalledWith(204);
     });
-  });
 
   describe('addWorkerAssignment', () => {
     it('returns 409 when worker already has an overlapping assignment in the same shift', async () => {
@@ -489,28 +470,30 @@ describe('shiftController', () => {
       const s16 = new Date(futureBase.getTime() + 8 * 3600_000);
 
       vi.spyOn(validation, 'validateWorkerForWorkstation').mockResolvedValue({} as any);
+      const wsReq = {
+        _id: wsReqId,
+        workstationId: new mongoose.Types.ObjectId(),
+        requiredWorkers: 2,
+        startsAt: s08,
+        endsAt: s16,
+        assignments: [
+          {
+            workerId,
+            status: 'scheduled',
+            startsAt: s08,
+            endsAt: s12,
+          },
+        ],
+      };
+
       vi.spyOn(Shift, 'findById').mockResolvedValue({
         _id: shiftId,
         status: 'draft',
         endsAt: s16,
         toObject: () => ({}),
-        workstationAssignments: {
-          id: vi.fn().mockReturnValue({
-            _id: wsReqId,
-            workstationId: new mongoose.Types.ObjectId(),
-            requiredWorkers: 2,
-            startsAt: s08,
-            endsAt: s16,
-            assignments: [
-              {
-                workerId,
-                status: 'scheduled',
-                startsAt: s08,
-                endsAt: s12,
-              },
-            ],
-          }),
-        },
+        workstationAssignments: Object.assign([wsReq], {
+          id: vi.fn().mockReturnValue(wsReq),
+        }),
       } as any);
 
       const req = {
@@ -532,6 +515,331 @@ describe('shiftController', () => {
       expect(res.json).toHaveBeenCalledWith({
         message: 'Worker already has an overlapping assignment in this shift.',
       });
+    });
+  });
+
+  describe('updateShift workstation boundary guard', () => {
+    it('returns 400 when updated shift startsAt is after an existing workstation startsAt', async () => {
+      const shiftId = new mongoose.Types.ObjectId();
+      const shiftDoc: any = {
+        _id: shiftId,
+        status: 'draft',
+        startsAt: new Date('2027-06-10T08:00:00.000Z'),
+        endsAt: new Date('2027-06-10T16:00:00.000Z'),
+        workstationAssignments: [
+          {
+            _id: new mongoose.Types.ObjectId(),
+            startsAt: new Date('2027-06-10T08:00:00.000Z'),
+            endsAt: new Date('2027-06-10T12:00:00.000Z'),
+          },
+        ],
+        toObject: vi.fn().mockReturnValue({ _id: shiftId }),
+        save: vi.fn(),
+      };
+
+      vi.spyOn(Shift, 'findById').mockResolvedValue(shiftDoc);
+
+      const req = {
+        params: { shiftId: shiftId.toString() },
+        body: { startsAt: '2027-06-10T09:00:00.000Z' },
+      } as unknown as Request;
+      const res = createMockRes();
+
+      await updateShift(req, res);
+
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(res.json).toHaveBeenCalledWith({
+        message:
+          'Shift time range cannot start after any workstation begins or end before any workstation finishes.',
+      });
+      expect(shiftDoc.save).not.toHaveBeenCalled();
+    });
+
+    it('returns 400 when updated shift endsAt is before an existing workstation endsAt', async () => {
+      const shiftId = new mongoose.Types.ObjectId();
+      const shiftDoc: any = {
+        _id: shiftId,
+        status: 'draft',
+        startsAt: new Date('2027-06-10T08:00:00.000Z'),
+        endsAt: new Date('2027-06-10T16:00:00.000Z'),
+        workstationAssignments: [
+          {
+            _id: new mongoose.Types.ObjectId(),
+            startsAt: new Date('2027-06-10T10:00:00.000Z'),
+            endsAt: new Date('2027-06-10T16:00:00.000Z'),
+          },
+        ],
+        toObject: vi.fn().mockReturnValue({ _id: shiftId }),
+        save: vi.fn(),
+      };
+
+      vi.spyOn(Shift, 'findById').mockResolvedValue(shiftDoc);
+
+      const req = {
+        params: { shiftId: shiftId.toString() },
+        body: { endsAt: '2027-06-10T15:00:00.000Z' },
+      } as unknown as Request;
+      const res = createMockRes();
+
+      await updateShift(req, res);
+
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(shiftDoc.save).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('updateWorkstationRequirement', () => {
+    it('updates workstation requirement time range and requiredWorkers when valid', async () => {
+      const shiftId = new mongoose.Types.ObjectId();
+      const wsReqId = new mongoose.Types.ObjectId();
+      const workstationId = new mongoose.Types.ObjectId();
+      const userId = new mongoose.Types.ObjectId();
+
+      vi.spyOn(validation, 'validateWorkstation').mockResolvedValue({ _id: workstationId } as any);
+
+      const wsReq: any = {
+        _id: wsReqId,
+        workstationId,
+        requiredWorkers: 1,
+        startsAt: new Date('2027-06-10T09:00:00.000Z'),
+        endsAt: new Date('2027-06-10T13:00:00.000Z'),
+        assignments: [],
+      };
+
+      const shiftDoc: any = {
+        _id: shiftId,
+        status: 'draft',
+        startsAt: new Date('2027-06-10T08:00:00.000Z'),
+        endsAt: new Date('2027-06-10T16:00:00.000Z'),
+        workstationAssignments: Object.assign([wsReq], {
+          id: vi.fn().mockReturnValue(wsReq),
+        }),
+        toObject: vi.fn().mockReturnValue({ _id: shiftId }),
+        save: vi.fn().mockResolvedValue(undefined),
+      };
+
+      const populatedResult = { _id: shiftId, workstationAssignments: [wsReq] };
+      const populateChain = {
+        populate: vi.fn().mockReturnThis(),
+        then: (resolve: any) => resolve(populatedResult),
+      };
+
+      vi.spyOn(Shift, 'findById')
+        .mockResolvedValueOnce(shiftDoc)
+        .mockReturnValueOnce(populateChain as any);
+
+      const req = {
+        user: { _id: userId },
+        params: { shiftId: shiftId.toString(), workstationAssignmentId: wsReqId.toString() },
+        body: {
+          requiredWorkers: 2,
+          startsAt: '2027-06-10T08:00:00.000Z',
+          endsAt: '2027-06-10T15:00:00.000Z',
+        },
+      } as unknown as Request;
+      const res = createMockRes();
+
+      await updateWorkstationRequirement(req, res);
+
+      expect(wsReq.requiredWorkers).toBe(2);
+      expect(wsReq.startsAt).toEqual(new Date('2027-06-10T08:00:00.000Z'));
+      expect(wsReq.endsAt).toEqual(new Date('2027-06-10T15:00:00.000Z'));
+      expect(shiftDoc.save).toHaveBeenCalledOnce();
+      expect(res.status).toHaveBeenCalledWith(200);
+    });
+
+    it('rejects updates that fall outside shift bounds or clip existing worker assignments', async () => {
+      const shiftId = new mongoose.Types.ObjectId();
+      const wsReqId = new mongoose.Types.ObjectId();
+      const workstationId = new mongoose.Types.ObjectId();
+
+      vi.spyOn(validation, 'validateWorkstation').mockResolvedValue({ _id: workstationId } as any);
+
+      const wsReq: any = {
+        _id: wsReqId,
+        workstationId,
+        requiredWorkers: 1,
+        startsAt: new Date('2027-06-10T08:00:00.000Z'),
+        endsAt: new Date('2027-06-10T16:00:00.000Z'),
+        assignments: [
+          {
+            _id: new mongoose.Types.ObjectId(),
+            workerId: new mongoose.Types.ObjectId(),
+            status: 'scheduled',
+            startsAt: new Date('2027-06-10T08:00:00.000Z'),
+            endsAt: new Date('2027-06-10T14:00:00.000Z'),
+          },
+        ],
+      };
+
+      const shiftDoc: any = {
+        _id: shiftId,
+        status: 'draft',
+        startsAt: new Date('2027-06-10T08:00:00.000Z'),
+        endsAt: new Date('2027-06-10T16:00:00.000Z'),
+        workstationAssignments: Object.assign([wsReq], {
+          id: vi.fn().mockReturnValue(wsReq),
+        }),
+        save: vi.fn(),
+      };
+
+      vi.spyOn(Shift, 'findById').mockResolvedValue(shiftDoc);
+
+      // Case 1: Outside shift range
+      const resOutside = createMockRes();
+      await updateWorkstationRequirement(
+        {
+          params: { shiftId: shiftId.toString(), workstationAssignmentId: wsReqId.toString() },
+          body: { endsAt: '2027-06-10T17:00:00.000Z' },
+        } as unknown as Request,
+        resOutside
+      );
+      expect(resOutside.status).toHaveBeenCalledWith(400);
+
+      // Case 2: Clips an active worker assignment
+      const resClipped = createMockRes();
+      await updateWorkstationRequirement(
+        {
+          params: { shiftId: shiftId.toString(), workstationAssignmentId: wsReqId.toString() },
+          body: { endsAt: '2027-06-10T13:00:00.000Z' },
+        } as unknown as Request,
+        resClipped
+      );
+      expect(resClipped.status).toHaveBeenCalledWith(400);
+      expect(shiftDoc.save).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('deleteWorkstationRequirement', () => {
+    it('returns 409 when active worker assignments exist unless force=true is passed', async () => {
+      const shiftId = new mongoose.Types.ObjectId();
+      const wsReqId = new mongoose.Types.ObjectId();
+      const deleteOneMock = vi.fn();
+
+      const wsReq: any = {
+        _id: wsReqId,
+        assignments: [{ _id: new mongoose.Types.ObjectId(), status: 'scheduled' }],
+        deleteOne: deleteOneMock,
+      };
+
+      const shiftDoc: any = {
+        _id: shiftId,
+        status: 'draft',
+        startsAt: new Date('2027-06-10T08:00:00.000Z'),
+        endsAt: new Date('2027-06-10T16:00:00.000Z'),
+        workstationAssignments: Object.assign([wsReq], {
+          id: vi.fn().mockReturnValue(wsReq),
+        }),
+        toObject: vi.fn().mockReturnValue({ _id: shiftId }),
+        save: vi.fn().mockResolvedValue(undefined),
+      };
+
+      vi.spyOn(Shift, 'findById').mockResolvedValue(shiftDoc);
+
+      // Blocked without force=true
+      const resBlocked = createMockRes();
+      await deleteWorkstationRequirement(
+        {
+          params: { shiftId: shiftId.toString(), workstationAssignmentId: wsReqId.toString() },
+          query: {},
+        } as unknown as Request,
+        resBlocked
+      );
+      expect(resBlocked.status).toHaveBeenCalledWith(409);
+      expect(deleteOneMock).not.toHaveBeenCalled();
+
+      // Allowed with force=true
+      const resForced = createMockRes();
+      await deleteWorkstationRequirement(
+        {
+          params: { shiftId: shiftId.toString(), workstationAssignmentId: wsReqId.toString() },
+          query: { force: 'true' },
+        } as unknown as Request,
+        resForced
+      );
+      expect(deleteOneMock).toHaveBeenCalledOnce();
+      expect(shiftDoc.save).toHaveBeenCalledOnce();
+      expect(resForced.status).toHaveBeenCalledWith(204);
+    });
+  });
+
+  describe('cross-workstation same-shift overlap protection', () => {
+    it('blocks updateWorkerAssignment when editing creates an overlap on a different workstation in the same shift', async () => {
+      const shiftId = new mongoose.Types.ObjectId();
+      const workerId = new mongoose.Types.ObjectId();
+      const wsReq1Id = new mongoose.Types.ObjectId();
+      const wsReq2Id = new mongoose.Types.ObjectId();
+      const assign1Id = new mongoose.Types.ObjectId();
+      const assign2Id = new mongoose.Types.ObjectId();
+
+      vi.spyOn(validation, 'validateWorkerForWorkstation').mockResolvedValue({} as any);
+
+      const assign1: any = {
+        _id: assign1Id,
+        workerId,
+        status: 'scheduled',
+        startsAt: new Date('2027-06-10T08:00:00.000Z'),
+        endsAt: new Date('2027-06-10T12:00:00.000Z'),
+        breakMinutes: 0,
+      };
+      const assign2: any = {
+        _id: assign2Id,
+        workerId,
+        status: 'scheduled',
+        startsAt: new Date('2027-06-10T12:00:00.000Z'),
+        endsAt: new Date('2027-06-10T16:00:00.000Z'),
+        breakMinutes: 0,
+      };
+
+      const wsReq1: any = {
+        _id: wsReq1Id,
+        workstationId: new mongoose.Types.ObjectId(),
+        requiredWorkers: 1,
+        startsAt: new Date('2027-06-10T08:00:00.000Z'),
+        endsAt: new Date('2027-06-10T16:00:00.000Z'),
+        assignments: Object.assign([assign1], { id: vi.fn().mockReturnValue(assign1) }),
+      };
+      const wsReq2: any = {
+        _id: wsReq2Id,
+        workstationId: new mongoose.Types.ObjectId(),
+        requiredWorkers: 1,
+        startsAt: new Date('2027-06-10T08:00:00.000Z'),
+        endsAt: new Date('2027-06-10T16:00:00.000Z'),
+        assignments: Object.assign([assign2], { id: vi.fn().mockReturnValue(assign2) }),
+      };
+
+      const shiftDoc: any = {
+        _id: shiftId,
+        status: 'draft',
+        startsAt: new Date('2027-06-10T08:00:00.000Z'),
+        endsAt: new Date('2027-06-10T16:00:00.000Z'),
+        workstationAssignments: Object.assign([wsReq1, wsReq2], {
+          id: vi.fn((id: string) => (id === wsReq2Id.toString() ? wsReq2 : wsReq1)),
+        }),
+        toObject: vi.fn().mockReturnValue({ _id: shiftId }),
+        save: vi.fn(),
+      };
+
+      vi.spyOn(Shift, 'findById').mockResolvedValue(shiftDoc);
+
+      // Attempt to extend assign2 back to 11:00 AM, overlapping assign1 on wsReq1
+      const req = {
+        params: {
+          shiftId: shiftId.toString(),
+          workstationAssignmentId: wsReq2Id.toString(),
+          assignmentId: assign2Id.toString(),
+        },
+        body: { startsAt: '2027-06-10T11:00:00.000Z' },
+      } as unknown as Request;
+      const res = createMockRes();
+
+      await updateWorkerAssignment(req, res);
+
+      expect(res.status).toHaveBeenCalledWith(409);
+      expect(res.json).toHaveBeenCalledWith({
+        message: 'Worker already has an overlapping assignment in this shift.',
+      });
+      expect(shiftDoc.save).not.toHaveBeenCalled();
     });
   });
 

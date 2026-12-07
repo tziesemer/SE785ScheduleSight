@@ -13,6 +13,8 @@ import {
   createShift,
   updateShift,
   addWorkstationRequirement,
+  updateWorkstationRequirement,
+  deleteWorkstationRequirement,
   addWorkerAssignment,
   updateWorkerAssignment,
   deleteWorkerAssignment,
@@ -40,6 +42,8 @@ router.post('/:shiftId/complete', protect, managerOnly, completeShift);
 
 // Workstation requirement actions
 router.post('/:shiftId/workstations', protect, managerOnly, addWorkstationRequirement);
+router.patch('/:shiftId/workstations/:workstationAssignmentId', protect, managerOnly, updateWorkstationRequirement);
+router.delete('/:shiftId/workstations/:workstationAssignmentId', protect, managerOnly, deleteWorkstationRequirement);
 
 // Worker assignment actions
 router.post(

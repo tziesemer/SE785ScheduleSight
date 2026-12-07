@@ -171,6 +171,27 @@ export const updateShift = async (req: AuthRequest, res: Response): Promise<void
       return;
     }
 
+    if (!isValidDateRange(shift.startsAt, shift.endsAt)) {
+      res.status(400).json({ message: 'Shift startsAt must be earlier than endsAt.' });
+      return;
+    }
+
+    const shiftStart = new Date(shift.startsAt);
+    const shiftEnd = new Date(shift.endsAt);
+
+    const outOfBoundsWorkstation = shift.workstationAssignments.some(
+      (wsReq: any) =>
+        new Date(wsReq.startsAt) < shiftStart || new Date(wsReq.endsAt) > shiftEnd
+    );
+
+    if (outOfBoundsWorkstation) {
+      res.status(400).json({
+        message:
+          'Shift time range cannot start after any workstation begins or end before any workstation finishes.',
+      });
+      return;
+    }
+
     shift.updatedBy = req.user?._id || req.user?.id;
     await shift.save();
     await recordAudit(req, {
@@ -247,6 +268,182 @@ export const addWorkstationRequirement = async (req: AuthRequest, res: Response)
   }
 };
 
+export const updateWorkstationRequirement = async (
+      req: AuthRequest,
+      res: Response
+    ): Promise<void> => {
+      try {
+        const { shiftId, workstationAssignmentId } = req.params;
+        const { workstationId, requiredWorkers, startsAt, endsAt } = req.body;
+
+        const shift = await Shift.findById(shiftId);
+        if (!shift) {
+          res.status(404).json({ message: 'Shift not found.' });
+          return;
+        }
+
+        if (['completed', 'cancelled'].includes(shift.status)) {
+          res.status(400).json({ message: `Cannot modify a ${shift.status} shift.` });
+          return;
+        }
+
+        if (isPastShift(shift)) {
+          res.status(400).json({ message: 'Past shifts cannot be edited.' });
+          return;
+        }
+
+        const workstationAssignment = shift.workstationAssignments.id(workstationAssignmentId);
+        if (!workstationAssignment) {
+          res.status(404).json({ message: 'Workstation requirement not found in this shift.' });
+          return;
+        }
+
+        const nextWorkstationId = workstationId || workstationAssignment.workstationId;
+        const nextRequiredWorkers =
+          requiredWorkers !== undefined ? Number(requiredWorkers) : workstationAssignment.requiredWorkers;
+        const nextStartsAt = startsAt ? new Date(startsAt) : new Date(workstationAssignment.startsAt);
+        const nextEndsAt = endsAt ? new Date(endsAt) : new Date(workstationAssignment.endsAt);
+
+        if (!Number.isInteger(nextRequiredWorkers) || nextRequiredWorkers < 1) {
+          res.status(400).json({ message: 'requiredWorkers must be an integer of at least 1.' });
+          return;
+        }
+
+        if (!isValidDateRange(nextStartsAt, nextEndsAt)) {
+          res.status(400).json({ message: 'Workstation requirement startsAt must be before endsAt.' });
+          return;
+        }
+
+        if (nextStartsAt < new Date(shift.startsAt) || nextEndsAt > new Date(shift.endsAt)) {
+          res.status(400).json({ message: 'Workstation requirement must be within the shift time range.' });
+          return;
+        }
+
+        await validateWorkstation(nextWorkstationId);
+
+        const activeAssignments = workstationAssignment.assignments.filter(
+          (a: any) => !['cancelled', 'no_show'].includes(a.status)
+        );
+
+        // Ensure existing worker assignments still fit inside the updated workstation window
+        const outOfRangeAssignment = activeAssignments.some(
+          (a: any) => new Date(a.startsAt) < nextStartsAt || new Date(a.endsAt) > nextEndsAt
+        );
+        if (outOfRangeAssignment) {
+          res.status(400).json({
+            message: 'Existing worker assignments must remain inside the workstation requirement time range.',
+          });
+          return;
+        }
+
+        // If workstation changed, re-verify active workers meet proficiencies/accommodations
+        if (String(nextWorkstationId) !== String(workstationAssignment.workstationId)) {
+          for (const assign of activeAssignments) {
+            await validateWorkerForWorkstation({
+              workerId: assign.workerId,
+              workstationId: nextWorkstationId,
+            });
+          }
+        }
+
+        // Ensure lowered requiredWorkers does not fall below existing concurrent staffing
+        if (activeAssignments.length > 0) {
+          const [first, ...rest] = activeAssignments;
+          const capacityExceeded = exceedsWorkstationCapacity({
+            assignments: rest,
+            candidateAssignment: first,
+            requiredWorkers: nextRequiredWorkers,
+          });
+          if (capacityExceeded) {
+            res.status(409).json({
+              message: 'Existing worker assignments exceed the new workstation staffing capacity.',
+            });
+            return;
+          }
+        }
+
+        const before = shift.toObject();
+        workstationAssignment.workstationId = new mongoose.Types.ObjectId(String(nextWorkstationId));
+        workstationAssignment.requiredWorkers = nextRequiredWorkers;
+        workstationAssignment.startsAt = nextStartsAt;
+        workstationAssignment.endsAt = nextEndsAt;
+
+        shift.updatedBy = req.user?._id || req.user?.id;
+        await shift.save();
+        await recordAudit(req, {
+          action: 'update',
+          resourceType: 'Shift',
+          resourceId: String(shift._id),
+          before,
+          after: shift,
+        });
+
+        const populatedShift = await populateShift(Shift.findById(shift._id));
+        res.status(200).json(populatedShift);
+      } catch (error: any) {
+        handleControllerError(res, 'Unable to update workstation requirement.', error);
+      }
+    };
+
+    export const deleteWorkstationRequirement = async (
+  req: AuthRequest,
+  res: Response
+): Promise<void> => {
+  try {
+    const { shiftId, workstationAssignmentId } = req.params;
+
+    const shift = await Shift.findById(shiftId);
+    if (!shift) {
+      res.status(404).json({ message: 'Shift not found.' });
+      return;
+    }
+
+    if (['completed', 'cancelled'].includes(shift.status)) {
+      res.status(400).json({ message: `Cannot modify a ${shift.status} shift.` });
+      return;
+    }
+
+    if (isPastShift(shift)) {
+      res.status(400).json({ message: 'Past shifts cannot be edited.' });
+      return;
+    }
+
+    const workstationAssignment = shift.workstationAssignments.id(workstationAssignmentId);
+    if (!workstationAssignment) {
+      res.status(404).json({ message: 'Workstation requirement not found in this shift.' });
+      return;
+    }
+
+    const hasActiveAssignments = workstationAssignment.assignments.some(
+      (a: any) => !['cancelled', 'no_show'].includes(a.status)
+    );
+    if (hasActiveAssignments && req.query.force !== 'true') {
+      res.status(409).json({
+        message:
+          'Cannot remove a workstation with active worker assignments. Remove worker assignments first or pass ?force=true.',
+      });
+      return;
+    }
+
+    const before = shift.toObject();
+    workstationAssignment.deleteOne();
+    shift.updatedBy = req.user?._id || req.user?.id;
+    await shift.save();
+    await recordAudit(req, {
+      action: 'update',
+      resourceType: 'Shift',
+      resourceId: String(shift._id),
+      before,
+      after: shift,
+    });
+
+    res.status(204).send();
+  } catch (error: any) {
+    handleControllerError(res, 'Unable to remove workstation requirement.', error);
+  }
+};
+
+  
 export const addWorkerAssignment = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const { shiftId, workstationAssignmentId } = req.params;
@@ -447,11 +644,21 @@ export const updateWorkerAssignment = async (req: AuthRequest, res: Response): P
     };
 
     if (!['cancelled', 'no_show'].includes(nextStatus)) {
-      const sameShiftConflict = workstationAssignment.assignments.some((existing: any) => {
-        if (existing._id.toString() === assignmentId || ['cancelled', 'no_show'].includes(existing.status)) return false;
-        if (existing.workerId.toString() !== nextWorkerId.toString()) return false;
-        return new Date(nextStartsAt) < new Date(existing.endsAt) && new Date(nextEndsAt) > new Date(existing.startsAt);
-      });
+      const sameShiftConflict = shift.workstationAssignments.some((wsReq: any) =>
+        wsReq.assignments.some((existing: any) => {
+          if (
+            existing._id.toString() === assignmentId ||
+            ['cancelled', 'no_show'].includes(existing.status)
+          ) {
+            return false;
+          }
+          if (existing.workerId.toString() !== nextWorkerId.toString()) return false;
+          return (
+            new Date(nextStartsAt) < new Date(existing.endsAt) &&
+            new Date(nextEndsAt) > new Date(existing.startsAt)
+          );
+        })
+      );
 
       if (sameShiftConflict) {
         res.status(409).json({ message: 'Worker already has an overlapping assignment in this shift.' });
