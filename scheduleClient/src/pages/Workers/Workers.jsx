@@ -1,7 +1,7 @@
 // Manager's "Workers" roster: covers DASH-1 to DASH-4, PROFILE-1, PROFILE-2
 // and PROFILE-5 in the requirements doc. Uses the /api/workers endpoints.
 
-import { use, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Alert,
@@ -29,7 +29,7 @@ import Layout from "../../components/Layout/Layout";
 import AppButton from "../../components/common/AppButton";
 import PageLoader from "../../components/common/PageLoader";
 import WorkerFormDialog from "./WorkerFormDialog";
-import { getWorkers, deleteWorker, getWorkersWithWindow } from "../../services/workerService";
+import { deleteWorker, getWorkersWithWindow } from "../../services/workerService";
 import { getHoursStatus, getProjectedHours, getWeekRange } from "../../utils/workerHours";
 import { getErrorMessage } from "../../utils/getErrorMessage";
 
@@ -139,7 +139,7 @@ function Workers() {
 
   const visibleWorkers = workers.filter((workers) => {
     if (!hoursFilter) return true;
-    const status = getHoursStatus(worker);
+    const status = getHoursStatus(workers);
     if (hoursFilter === "attention") return status !== "ok";
     return status === hoursFilter;
   });
@@ -332,7 +332,7 @@ function Workers() {
 
                 {visibleWorkers.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={5} align="center">
+                    <TableCell colSpan={6} align="center">
                       No workers match these filters.
                     </TableCell>
                   </TableRow>
