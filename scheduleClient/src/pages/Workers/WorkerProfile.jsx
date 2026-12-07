@@ -201,7 +201,7 @@ function WorkerProfile() {
           <InfoRow label="Week total">
             {getProjectedHours(worker)} hours
             {getHoursStatus(worker) === "over" && <Chip label="Over max" color="error" size="small" sx={{ ml: 1 }} />}
-            {getHoursStatus(worker) === "under" && <Chip label="Under min" color="warning" size="small" sz={{ ml: 1 }} />}
+            {getHoursStatus(worker) === "under" && <Chip label="Under min" color="warning" size="small" sx={{ ml: 1 }} />}
           </InfoRow>
         </Section>
 
