@@ -14,6 +14,6 @@ export const WORKER_ROLES = [ROLES.WORKER];
 
 export function homePathFor(accountType) {
     if (accountType === ROLES.WORKER) return "my-shifts";
-    if (MANAGER_ROLES.includes(accountType)) return "/workers";
+    if (MANAGER_ROLES.includes(accountType)) return "/dashboard";
     return "/"; // unknown role, so send them to login page
 }

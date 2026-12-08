@@ -1,7 +1,16 @@
 import api from "./api";
 
 export const getShifts = async (start, end) => {
-  const response = await api.get("/api/shifts", {});
+  const params = {};
+
+  if (start && end) {
+    params.start = start;
+    params.end = end;
+  }
+
+  const response = await api.get("/api/shifts", {
+    params,
+  });
 
   return response.data;
 };
