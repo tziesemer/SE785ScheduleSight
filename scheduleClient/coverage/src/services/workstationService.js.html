@@ -23,9 +23,9 @@
         <div class='clearfix'>
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">0% </span>
+                <span class="strong">100% </span>
                 <span class="quiet">Statements</span>
-                <span class='fraction'>0/15</span>
+                <span class='fraction'>15/15</span>
             </div>
         
             
@@ -37,16 +37,16 @@
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">0% </span>
+                <span class="strong">100% </span>
                 <span class="quiet">Functions</span>
-                <span class='fraction'>0/5</span>
+                <span class='fraction'>5/5</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">0% </span>
+                <span class="strong">100% </span>
                 <span class="quiet">Lines</span>
-                <span class='fraction'>0/15</span>
+                <span class='fraction'>15/15</span>
             </div>
         
             
@@ -61,7 +61,7 @@
             </div>
         </template>
     </div>
-    <div class='status-line low'></div>
+    <div class='status-line high'></div>
     <pre><table class="coverage">
 <tr><td class="line-count quiet"><a name='L1'></a><a href='#L1'>1</a>
 <a name='L2'></a><a href='#L2'>2</a>
@@ -95,63 +95,63 @@
 <a name='L30'></a><a href='#L30'>30</a>
 <a name='L31'></a><a href='#L31'>31</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">5x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">5x</span>
+<span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">5x</span>
+<span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">5x</span>
+<span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">5x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">import api from "./api";
 &nbsp;
-export const getWorkstations = <span class="cstat-no" title="statement not covered" ><span class="fstat-no" title="function not covered" >async () =&gt; {</span></span>
-  const response = <span class="cstat-no" title="statement not covered" >await api.get("/api/workstations");</span>
-<span class="cstat-no" title="statement not covered" >  return response.data;</span>
+export const getWorkstations = async () =&gt; {
+  const response = await api.get("/api/workstations");
+  return response.data;
 };
 &nbsp;
-export const createWorkstation = <span class="cstat-no" title="statement not covered" ><span class="fstat-no" title="function not covered" >async (d</span>ata) =&gt; {</span>
-  const response = <span class="cstat-no" title="statement not covered" >await api.post("/api/workstations", data);</span>
+export const createWorkstation = async (data) =&gt; {
+  const response = await api.post("/api/workstations", data);
 &nbsp;
-<span class="cstat-no" title="statement not covered" >  return response.data;</span>
+  return response.data;
 };
 &nbsp;
-export const updateWorkstation = <span class="cstat-no" title="statement not covered" ><span class="fstat-no" title="function not covered" >async (i</span>d, data) =&gt; {</span>
-  const response = <span class="cstat-no" title="statement not covered" >await api.put(`/api/workstations/${id}`, data);</span>
+export const updateWorkstation = async (id, data) =&gt; {
+  const response = await api.put(`/api/workstations/${id}`, data);
 &nbsp;
-<span class="cstat-no" title="statement not covered" >  return response.data;</span>
+  return response.data;
 };
 &nbsp;
-export const reorderWorkstations = <span class="cstat-no" title="statement not covered" ><span class="fstat-no" title="function not covered" >async (o</span>rderedIds) =&gt; {</span>
-  const response = <span class="cstat-no" title="statement not covered" >await api.put("/api/workstations/reorder", { orderedIds});</span>
+export const reorderWorkstations = async (orderedIds) =&gt; {
+  const response = await api.put("/api/workstations/reorder", { orderedIds});
   
-<span class="cstat-no" title="statement not covered" >  return response.data;</span>
+  return response.data;
 }
 &nbsp;
-export const deleteWorkstation = <span class="cstat-no" title="statement not covered" ><span class="fstat-no" title="function not covered" >async (i</span>d) =&gt; {</span>
-  const response = <span class="cstat-no" title="statement not covered" >await api.delete(`/api/workstations/${id}`);</span>
+export const deleteWorkstation = async (id) =&gt; {
+  const response = await api.delete(`/api/workstations/${id}`);
 &nbsp;
-<span class="cstat-no" title="statement not covered" >  return response.data;</span>
+  return response.data;
 };
 &nbsp;</pre></td></tr></table></pre>
 
@@ -160,7 +160,7 @@ export const deleteWorkstation = <span class="cstat-no" title="statement not cov
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2026-12-08T00:00:32.909Z
+                at 2026-12-10T14:48:20.429Z
             </div>
         <script src="../../prettify.js"></script>
         <script>

@@ -23,30 +23,30 @@
         <div class='clearfix'>
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">0% </span>
+                <span class="strong">100% </span>
                 <span class="quiet">Statements</span>
-                <span class='fraction'>0/9</span>
+                <span class='fraction'>9/9</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">0% </span>
+                <span class="strong">100% </span>
                 <span class="quiet">Branches</span>
-                <span class='fraction'>0/2</span>
+                <span class='fraction'>2/2</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">0% </span>
+                <span class="strong">100% </span>
                 <span class="quiet">Functions</span>
-                <span class='fraction'>0/3</span>
+                <span class='fraction'>3/3</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">0% </span>
+                <span class="strong">100% </span>
                 <span class="quiet">Lines</span>
-                <span class='fraction'>0/9</span>
+                <span class='fraction'>9/9</span>
             </div>
         
             
@@ -61,7 +61,7 @@
             </div>
         </template>
     </div>
-    <div class='status-line low'></div>
+    <div class='status-line high'></div>
     <pre><table class="coverage">
 <tr><td class="line-count quiet"><a name='L1'></a><a href='#L1'>1</a>
 <a name='L2'></a><a href='#L2'>2</a>
@@ -89,51 +89,51 @@
 <a name='L24'></a><a href='#L24'>24</a>
 <a name='L25'></a><a href='#L25'>25</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">4x</span>
+<span class="cline-any cline-yes">4x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">4x</span>
+<span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">4x</span>
+<span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">import api from "./api";
 &nbsp;
-export const getNotifications = <span class="cstat-no" title="statement not covered" ><span class="fstat-no" title="function not covered" >async (p</span>age = <span class="branch-0 cbranch-no" title="branch not covered" >1, l</span>imit = <span class="branch-0 cbranch-no" title="branch not covered" >20) =&gt; {</span></span>
-  const response = <span class="cstat-no" title="statement not covered" >await api.get("/api/notifications", {</span>
+export const getNotifications = async (page = 1, limit = 20) =&gt; {
+  const response = await api.get("/api/notifications", {
     params: {
       page,
       limit,
     },
   });
 &nbsp;
-<span class="cstat-no" title="statement not covered" >  return response.data.data;</span>
+  return response.data.data;
 };
 &nbsp;
-export const markNotificationRead = <span class="cstat-no" title="statement not covered" ><span class="fstat-no" title="function not covered" >async (n</span>otificationId) =&gt; {</span>
-  const response = <span class="cstat-no" title="statement not covered" >await api.patch(`/api/notifications/${notificationId}/read`);</span>
+export const markNotificationRead = async (notificationId) =&gt; {
+  const response = await api.patch(`/api/notifications/${notificationId}/read`);
 &nbsp;
-<span class="cstat-no" title="statement not covered" >  return response.data;</span>
+  return response.data;
 };
 &nbsp;
-export const markAllNotificationsRead = <span class="cstat-no" title="statement not covered" ><span class="fstat-no" title="function not covered" >async () =&gt; {</span></span>
-  const response = <span class="cstat-no" title="statement not covered" >await api.patch("/api/notifications/read-all");</span>
+export const markAllNotificationsRead = async () =&gt; {
+  const response = await api.patch("/api/notifications/read-all");
 &nbsp;
-<span class="cstat-no" title="statement not covered" >  return response.data;</span>
+  return response.data;
 };
 &nbsp;</pre></td></tr></table></pre>
 
@@ -142,7 +142,7 @@ export const markAllNotificationsRead = <span class="cstat-no" title="statement 
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2026-12-08T00:00:32.909Z
+                at 2026-12-10T14:48:20.429Z
             </div>
         <script src="../../prettify.js"></script>
         <script>

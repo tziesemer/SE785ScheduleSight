@@ -1,3 +1,12 @@
+/**
+ * @fileoverview Unit tests for shift time and worker hours utilities, ensuring correct calculations and formatting.
+ * @module tests/unit/shiftTimeAndHours.test.js
+ * @author Thomas Z McMahon <tz19453n@pace.edu>
+ * @version 0.2
+ */
+
+
+
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import {
   buildShiftTimes,

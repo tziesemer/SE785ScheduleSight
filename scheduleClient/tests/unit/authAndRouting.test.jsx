@@ -1,3 +1,11 @@
+/**
+ * @fileoverview Unit tests for authentication store and routing helpers, ensuring correct behavior of auth persistence and route guards.
+ * @module tests/unit/authAndRouting.test.jsx
+ * @author Thomas Z McMahon <tz19453n@pace.edu>
+ * @version 0.1
+ */
+
+
 import { describe, it, expect, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';

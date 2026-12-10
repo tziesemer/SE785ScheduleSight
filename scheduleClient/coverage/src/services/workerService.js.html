@@ -23,30 +23,30 @@
         <div class='clearfix'>
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">0% </span>
+                <span class="strong">100% </span>
                 <span class="quiet">Statements</span>
-                <span class='fraction'>0/12</span>
+                <span class='fraction'>12/12</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">0% </span>
+                <span class="strong">50% </span>
                 <span class="quiet">Branches</span>
-                <span class='fraction'>0/2</span>
+                <span class='fraction'>1/2</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">0% </span>
+                <span class="strong">100% </span>
                 <span class="quiet">Functions</span>
-                <span class='fraction'>0/6</span>
+                <span class='fraction'>6/6</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">0% </span>
+                <span class="strong">100% </span>
                 <span class="quiet">Lines</span>
-                <span class='fraction'>0/12</span>
+                <span class='fraction'>12/12</span>
             </div>
         
             
@@ -61,7 +61,7 @@
             </div>
         </template>
     </div>
-    <div class='status-line low'></div>
+    <div class='status-line high'></div>
     <pre><table class="coverage">
 <tr><td class="line-count quiet"><a name='L1'></a><a href='#L1'>1</a>
 <a name='L2'></a><a href='#L2'>2</a>
@@ -107,73 +107,73 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">// Every call the frontend makes to the Worker API goes through here.
 // Pages never call axios directly; they call these functions. When the
 // backend changes (a URL, a response shape), fix it in ONE place.
 &nbsp;
 import api from "./api";
 &nbsp;
-export async function <span class="fstat-no" title="function not covered" >getWorkers(f</span>ilters = <span class="branch-0 cbranch-no" title="branch not covered" >{}) {</span>
-  const response = <span class="cstat-no" title="statement not covered" >await api.get("/api/workers", { params: filters });</span>
-<span class="cstat-no" title="statement not covered" >  return response.data.workers;</span>
+export async function getWorkers(filters = {}) {
+  const response = await api.get("/api/workers", { params: filters });
+  return response.data.workers;
 }
 &nbsp;
-export async function <span class="fstat-no" title="function not covered" >getWorkersWithWindow(f</span>ilters = <span class="branch-0 cbranch-no" title="branch not covered" >{}) {</span>
-  const response = <span class="cstat-no" title="statement not covered" >await api.get("/api/workers", { params: filters });</span>
-<span class="cstat-no" title="statement not covered" >  return {</span>
+export async function getWorkersWithWindow(filters = <span class="branch-0 cbranch-no" title="branch not covered" >{}) {</span>
+  const response = await api.get("/api/workers", { params: filters });
+  return {
     workers: response.data.workers,
     scheduleWindow: response.data.scheduleWindow,
   };
 }
 &nbsp;
-export async function <span class="fstat-no" title="function not covered" >getWorkerById(i</span>d) {
-  const response = <span class="cstat-no" title="statement not covered" >await api.get(`/api/workers/${id}`);</span>
-<span class="cstat-no" title="statement not covered" >  return response.data.worker;</span>
+export async function getWorkerById(id) {
+  const response = await api.get(`/api/workers/${id}`);
+  return response.data.worker;
 }
 &nbsp;
-export async function <span class="fstat-no" title="function not covered" >createWorker(w</span>orkerData) {
-  const response = <span class="cstat-no" title="statement not covered" >await api.post("/api/workers", workerData);</span>
-<span class="cstat-no" title="statement not covered" >  return response.data.worker;</span>
+export async function createWorker(workerData) {
+  const response = await api.post("/api/workers", workerData);
+  return response.data.worker;
 }
 &nbsp;
-export async function <span class="fstat-no" title="function not covered" >updateWorker(i</span>d, changes) {
-  const response = <span class="cstat-no" title="statement not covered" >await api.put(`/api/workers/${id}`, changes);</span>
-<span class="cstat-no" title="statement not covered" >  return response.data.worker;</span>
+export async function updateWorker(id, changes) {
+  const response = await api.put(`/api/workers/${id}`, changes);
+  return response.data.worker;
 }
 &nbsp;
-export async function <span class="fstat-no" title="function not covered" >deleteWorker(i</span>d) {
-  const response = <span class="cstat-no" title="statement not covered" >await api.delete(`/api/workers/${id}`);</span>
-<span class="cstat-no" title="statement not covered" >  return response.data;</span>
+export async function deleteWorker(id) {
+  const response = await api.delete(`/api/workers/${id}`);
+  return response.data;
 }</pre></td></tr></table></pre>
 
                 <div class='push'></div><!-- for sticky footer -->
@@ -181,7 +181,7 @@ export async function <span class="fstat-no" title="function not covered" >delet
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2026-12-08T00:00:32.909Z
+                at 2026-12-10T14:48:20.429Z
             </div>
         <script src="../../prettify.js"></script>
         <script>

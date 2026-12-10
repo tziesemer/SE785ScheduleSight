@@ -1,3 +1,12 @@
+/**
+ * @fileoverview Vitest configuration for the project, including plugins, test environment, and coverage settings.
+ * @module vitest.config.js
+ * @author Thomas Z McMahon <tz19453n@pace.edu>
+ * @version 0.3
+ */
+
+
+
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 
