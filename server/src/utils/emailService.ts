@@ -101,7 +101,7 @@ export const sendNotificationEmail = async ({
   actionUrl,
   actionText = 'View in ScheduleSight',
 }: NotificationEmailPayload): Promise<void> => {
-  const targetUrl = actionUrl || `${BASE_APP_URL}/notifications`;
+  const targetUrl = actionUrl || `${BASE_APP_URL}`;
   const greeting = recipientName ? `Hello ${recipientName},` : 'Hello,';
 
   const contentHtml = `
