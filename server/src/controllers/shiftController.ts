@@ -420,7 +420,7 @@ export const updateWorkstationRequirement = async (
     if (hasActiveAssignments && req.query.force !== 'true') {
       res.status(409).json({
         message:
-          'Cannot remove a workstation with active worker assignments. Remove worker assignments first or pass ?force=true.',
+          'Cannot remove a workstation with active worker assignments. Remove worker assignments first.',
       });
       return;
     }
