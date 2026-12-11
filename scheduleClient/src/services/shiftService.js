@@ -59,6 +59,46 @@ export const removeAssignment = async (shiftId, reqId, assignId) => {
 
   return response.data;
 };
+export const updateWorkerAssignment = async (
+  shiftId,
+  workstationAssignmentId,
+  assignmentId,
+  payload,
+) => {
+  const response = await api.patch(
+    `/api/shifts/${shiftId}/workstations/${workstationAssignmentId}/assignments/${assignmentId}`,
+    payload,
+  );
+
+  return response.data;
+};
+// Update workstation requirement
+export const updateWorkstationRequirement = async (
+  shiftId,
+  workstationAssignmentId,
+  payload
+) => {
+  const response = await api.patch(
+    `/api/shifts/${shiftId}/workstations/${workstationAssignmentId}`,
+    payload
+  );
+
+  return response.data;
+};
+
+// Delete workstation requirement
+export const deleteWorkstationRequirement = async (
+  shiftId,
+  workstationAssignmentId,
+  force = false
+) => {
+  await api.delete(
+    `/api/shifts/${shiftId}/workstations/${workstationAssignmentId}`,
+    {
+      params: force ? { force: true } : {},
+    }
+  );
+};
 export const publishShift = async (shiftId) => {
   const response = await api.post(`/api/shifts/${shiftId}/publish`);
 
