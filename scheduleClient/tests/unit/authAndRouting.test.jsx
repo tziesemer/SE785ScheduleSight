@@ -38,9 +38,9 @@ describe('authStore & routing helpers', () => {
   });
 
   it('maps notification types to expected application routes', () => {
-    expect(getNotificationRoute({ type: 'SWAP_RECEIVED' })).toBe('/requests');
-    expect(getNotificationRoute({ type: 'SHIFT_PUBLISHED' })).toBe('/my-shifts');
-    expect(getNotificationRoute({ type: 'UNKNOWN' })).toBe('/');
+    expect(getNotificationRoute({ type: 'SWAP_RECEIVED' }, 'Worker')).toBe('/my-shifts');
+    expect(getNotificationRoute({ type: 'TIME_OFF_REQUESTED' }, 'Worker')).toBe('/my-shifts');
+    expect(getNotificationRoute({ type: 'UNKNOWN' }, 'Manager')).toBe('/workers');
   });
 
   it('redirects unauthenticated users in AuthGuard and unauthorized roles in RoleGuard', () => {

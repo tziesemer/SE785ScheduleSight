@@ -17,6 +17,7 @@ import {
 } from "../../services/notificationService";
 import { useNavigate } from "react-router-dom";
 import { getNotificationRoute } from "../../utils/notificationNavigation";
+import useAuthStore from "../../store/authStore";
 
 function NotificationDrawer({
   open,
@@ -24,6 +25,7 @@ function NotificationDrawer({
 }) {
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+  const accountType = useAuthStore((state) => state.account?.accountType);
   const {
     notifications,
     setNotifications,
@@ -75,7 +77,7 @@ async function handleReadAll() {
         await handleRead(notification._id);
       }
 
-      navigate(getNotificationRoute(notification));
+      navigate(getNotificationRoute(notification, accountType));
 
       onClose();
     } catch (error) {
