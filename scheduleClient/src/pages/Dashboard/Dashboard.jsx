@@ -40,15 +40,30 @@ function Dashboard() {
   async function load() {
     try {
       setLoading(true);
-      const end = new Date();
+      
+      let start;
+      let end;
+      let status;
 
-      const start = new Date();
+      if(analyticsRange === "week") {
+        start = new Date();
+        start.setHours(0, 0, 0, 0);
 
-      start.setDate(end.getDate() - analyticsRange);
+        end = new Date(start);
+        end.setDate(start.getDate() + 7);
+
+        status = "published";
+      } else {
+        end = new Date();
+
+        start = new Date();
+        start.setDate(end.getDate() - analyticsRange);
+      }
 
       const data = await getDashboardData(
         start.toISOString(),
         end.toISOString(),
+        status,
       );
 
       setDashboard(data);
@@ -85,6 +100,13 @@ function Dashboard() {
 
   const shifts = dashboard.shifts || [];
 
+  const startOfToday = new Date();
+  startOfToday.setHours(0, 0, 0, 0);
+
+  const upcomingShifts = shifts.filter(
+    (shift) => new Date(shift.startsAt) >= startOfToday,
+  );
+
   const workstations = dashboard.workstations || [];
 
   const stats = dashboard.workerStats || {};
@@ -115,7 +137,7 @@ function Dashboard() {
 
   const alerts = [];
 
-  shifts.forEach((shift) => {
+  upcomingShifts.forEach((shift) => {
     shift.workstationAssignments?.forEach((station) => {
       const assigned = station.assignments?.length || 0;
 
@@ -163,8 +185,8 @@ function Dashboard() {
           />
 
           <StatCard
-            title="Scheduled Shifts"
-            value={shifts.length}
+            title="Upcoming Shifts"
+            value={upcomingShifts.length}
             bgColor="linear-gradient(135deg,#f0fdf4,#dcfce7)"
             valueColor="#16a34a"
           />
@@ -213,6 +235,8 @@ function Dashboard() {
               label="Time Range"
               onChange={(e) => setAnalyticsRange(e.target.value)}
             >
+              <MenuItem value="week">Current Week</MenuItem>
+
               <MenuItem value={7}>Last 7 Days</MenuItem>
 
               <MenuItem value={30}>Last 30 Days</MenuItem>
@@ -221,19 +245,12 @@ function Dashboard() {
             </Select>
           </FormControl>
         </Box>
-        <Card
-          sx={{
-            borderRadius: "20px",
-            boxShadow: "0 10px 30px rgba(0,0,0,0.04)",
-            height: 440,
-          }}
-        >
+        <Box>
           <Box
             sx={{
               display: "grid",
-              gridTemplateColumns: "1fr 1fr",
+              gridTemplateColumns: "1fr",
               gap: 4,
-              mb: 6,
             }}
           >
             <Card>
@@ -280,7 +297,7 @@ function Dashboard() {
               </CardContent>
             </Card>
           </Box>
-        </Card>
+        </Box>
         {/* STAFFING ALERTS */}
 
         <Typography

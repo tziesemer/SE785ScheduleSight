@@ -1,27 +1,23 @@
-export function getNotificationRoute(notification) {
-  switch (notification.type) {
-    case "TIME_OFF_REQUESTED":
-      return "/requests";
+import { ROLES, homePathFor } from "./roles";
 
-    case "SWAP_PENDING_MANAGER":
-      return "/requests";
+// Types WORKERS receive
+const WORKER_ROUTES = {
+  SWAP_RECEIVED: "/my-shifts",
+  SWAP_DECLINED_BY_PEER: "/my-shifts",
+  REQUEST_APPROVED: "/my-shifts",
+  REQUEST_REJECTED: "/my-shifts",
+  SCHEDULE_PUBLISHED: "/my-shifts",
+  SHIFT_UPDATED: "/my-shifts",
+};
 
-    case "SWAP_RECEIVED":
-      return "/requests";
+// Types MANAGERS/ADMINS receive
+const MANAGER_ROUTES = {
+  TIME_OFF_REQUESTED: "/requests",
+  SWAP_PENDING_MANAGER: "/requests",
+};
 
-    case "TIME_OFF_APPROVED":
-      return "/my-shifts";
+export function getNotificationRoute(notification, accountType) {
+  const routes = accountType === ROLES.WORKER ? WORKER_ROUTES : MANAGER_ROUTES;
 
-    case "TIME_OFF_REJECTED":
-      return "/my-shifts";
-
-    case "SHIFT_ASSIGNED":
-      return "/my-shifts";
-
-    case "SHIFT_PUBLISHED":
-      return "/my-shifts";
-
-    default:
-      return "/";
-  }
+  return routes[notification.type] ?? homePathFor(accountType);
 }
