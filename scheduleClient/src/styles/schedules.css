@@ -265,6 +265,8 @@
 
   font-size: 12px;
   font-weight: 600;
+    width: fit-content;
+    margin-bottom: 12px;
 }
 
 .assign-worker-btn {
@@ -449,4 +451,188 @@
   margin: 0 0 8px;
   color: #6b7280;
   font-size: 14px;
+}
+.worker-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.worker-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 32px;
+    height: 32px;
+
+    border: none;
+    border-radius: 8px;
+
+    background: transparent;
+    color: #475569;
+
+    cursor: pointer;
+    transition: background 0.2s, color 0.2s;
+}
+
+.worker-icon-btn:hover {
+    background: #e2e8f0;
+    color: #2563eb;
+}
+
+.worker-icon-btn.danger {
+    color: #dc2626;
+}
+
+.worker-icon-btn.danger:hover {
+    background: #fee2e2;
+    color: #991b1b;
+}
+
+.worker-icon-btn:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 2px;
+}
+
+.worker-icon-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+.worker-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    margin-bottom: 8px;
+}
+
+.worker-name {
+    flex: 1;
+    min-width: 0;
+    font-weight: 500;
+    color: #1e293b;
+}
+
+.worker-role {
+    font-size: 12px;
+    color: #64748b;
+    text-align: right;
+}
+
+.worker-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+}
+
+.worker-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+    padding: 6px;
+    color: #64748b;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.worker-icon-btn:hover {
+    background: #eff6ff;
+    color: #2563eb;
+}
+
+.worker-icon-btn.danger {
+    color: #dc2626;
+}
+
+.worker-icon-btn.danger:hover {
+    background: #fee2e2;
+    color: #991b1b;
+}
+
+.worker-icon-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+.workstation-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 16px;
+}
+
+.workstation-name {
+    font-size: 18px;
+    font-weight: 700;
+    color: #1e293b;
+}
+
+.workstation-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.workstation-action-btn {
+    width: 32px;
+    height: 32px;
+
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+
+    border: none;
+    border-radius: 8px;
+
+    background: transparent;
+    color: #475569;
+
+    cursor: pointer;
+
+    transition: all 0.2s ease;
+}
+
+.workstation-action-btn:hover {
+    background: #eff6ff;
+    color: #2563eb;
+}
+
+.workstation-action-btn.danger {
+    color: #dc2626;
+}
+
+.workstation-action-btn.danger:hover {
+    background: #fee2e2;
+    color: #991b1b;
+}
+
+.workstation-action-btn:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 2px;
+}
+
+.workstation-header-actions .staffing-badge {
+    white-space: nowrap;
+    margin-right: 4px;
+}
+
+@media (max-width: 600px) {
+    .workstation-header {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .workstation-header-actions {
+        width: 100%;
+    }
 }
