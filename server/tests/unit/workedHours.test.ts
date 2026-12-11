@@ -2,7 +2,7 @@
  * @fileoverview Unit tests for workedHours utilities (week window resolution, clipped assignment minutes, future scheduled hours, and completed worked hours).
  * @module tests/unit/workedHours.test.ts
  * @author Thomas Z McMahon <tz19453n@pace.edu>
- * @version 0.2
+ * @version 0.3
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
@@ -28,31 +28,31 @@ describe('workedHours utilities', () => {
   });
 
   describe('resolveFutureWeekWindow', () => {
-    it('defaults weekStart to Monday 00:00Z, windowStart to now, and windowEnd to Sunday 23:59:59.999Z', () => {
+    it('defaults weekStart and windowStart to Monday 00:00Z, and windowEnd to Sunday 23:59:59.999Z', () => {
       const { weekStart, windowStart, windowEnd } = resolveFutureWeekWindow();
 
       expect(weekStart.toISOString()).toBe('2026-11-23T00:00:00.000Z');
-      expect(windowStart.toISOString()).toBe('2026-11-25T12:00:00.000Z');
+      expect(windowStart.toISOString()).toBe('2026-11-23T00:00:00.000Z');
       expect(windowEnd.toISOString()).toBe('2026-11-29T23:59:59.999Z');
     });
 
-    it('keeps weekStart on Monday and windowEnd on Sunday when called on a Sunday', () => {
+    it('keeps weekStart and windowStart on Monday and windowEnd on Sunday when called on a Sunday', () => {
       vi.setSystemTime(new Date('2026-11-29T09:30:00.000Z'));
       const { weekStart, windowStart, windowEnd } = resolveFutureWeekWindow();
 
       expect(weekStart.toISOString()).toBe('2026-11-23T00:00:00.000Z');
-      expect(windowStart.toISOString()).toBe('2026-11-29T09:30:00.000Z');
+      expect(windowStart.toISOString()).toBe('2026-11-23T00:00:00.000Z');
       expect(windowEnd.toISOString()).toBe('2026-11-29T23:59:59.999Z');
     });
 
-    it('preserves past startParam for weekStart while clamping windowStart to now', () => {
+    it('uses startParam for both weekStart and windowStart even when startParam is in the past', () => {
       const { weekStart, windowStart, windowEnd } = resolveFutureWeekWindow(
         '2026-11-23T08:00:00.000Z',
         '2026-12-02T23:59:59.999Z'
       );
 
       expect(weekStart.toISOString()).toBe('2026-11-23T08:00:00.000Z');
-      expect(windowStart.toISOString()).toBe('2026-11-25T12:00:00.000Z');
+      expect(windowStart.toISOString()).toBe('2026-11-23T08:00:00.000Z');
       expect(windowEnd.toISOString()).toBe('2026-12-02T23:59:59.999Z');
     });
 

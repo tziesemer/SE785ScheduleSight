@@ -2,7 +2,7 @@
  * @fileoverview Utility helpers for calculating completed worked hours and future scheduled hours within a timeframe.
  * @module utils/workedHours.ts
  * @author Thomas Z McMahon <tz19453n@pace.edu>
- * @version 0.2
+ * @version 0.4
  */
 
 import mongoose from 'mongoose';
@@ -38,9 +38,7 @@ export const resolveFutureWeekWindow = (
   );
 
   const weekStart = hasValidStart ? new Date(String(startParam)) : defaultWeekStart;
-  const windowStart = hasValidStart
-    ? new Date(Math.max(now.getTime(), weekStart.getTime()))
-    : now;
+  const windowStart = new Date(weekStart.getTime());
 
   if (endParam && !Number.isNaN(new Date(String(endParam)).getTime())) {
     return { weekStart, windowStart, windowEnd: new Date(String(endParam)) };
