@@ -206,19 +206,31 @@ function WorkerProfile() {
         </Section>
 
         <Section title="Skills & accommodations">
-          <InfoRow label="Proficiency">
-            {worker.Proficiency ? (
-              <Chip label={worker.Proficiency.name} size="small" />
+          <InfoRow label="Proficiencies">
+            {Array.isArray(worker.proficiencies) && worker.proficiencies.length > 0 ? (
+              <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}>
+                {worker.proficiencies.map((prof, idx) => {
+                  const label = typeof prof === "string" ? prof : prof.name;
+                  const key = typeof prof === "string" ? `${prof}-${idx}` : prof._id ?? idx;
+                  return <Chip key={key} label={label} size="small" />;
+                })}
+              </Box>
             ) : (
               "None"
             )}
           </InfoRow>
 
-          <InfoRow label="Accommodation">
-            {worker.Accommodation ? (
-                <Chip label={worker.Accommodation.name} size="small" />
+          <InfoRow label="Accommodations">
+            {Array.isArray(worker.accommodations) && worker.accommodations.length > 0 ? (
+              <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}>
+                {worker.accommodations.map((acc, idx) => {
+                  const label = typeof acc === "string" ? acc : acc.name;
+                  const key = typeof acc === "string" ? `${acc}-${idx}` : acc._id ?? idx;
+                  return <Chip key={key} label={label} size="small" color="warning" variant="outlined" />;
+                })}
+              </Box>
             ) : (
-                "None"
+              "None"
             )}
           </InfoRow>
         </Section>
