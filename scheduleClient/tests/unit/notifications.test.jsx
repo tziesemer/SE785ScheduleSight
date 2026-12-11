@@ -33,15 +33,26 @@ function createMockSocket() {
 }
 
 describe('NotificationNavigation routing helper', () => {
-  it('maps every notification type to its target route', () => {
-    expect(getNotificationRoute({ type: 'TIME_OFF_REQUESTED' })).toBe('/requests');
-    expect(getNotificationRoute({ type: 'SWAP_PENDING_MANAGER' })).toBe('/requests');
-    expect(getNotificationRoute({ type: 'SWAP_RECEIVED' })).toBe('/requests');
-    expect(getNotificationRoute({ type: 'TIME_OFF_APPROVED' })).toBe('/my-shifts');
-    expect(getNotificationRoute({ type: 'TIME_OFF_REJECTED' })).toBe('/my-shifts');
-    expect(getNotificationRoute({ type: 'SHIFT_ASSIGNED' })).toBe('/my-shifts');
-    expect(getNotificationRoute({ type: 'SHIFT_PUBLISHED' })).toBe('/my-shifts');
-    expect(getNotificationRoute({ type: 'UNRECOGNIZED' })).toBe('/');
+  it('sends workers to their pages', () => {
+    expect(getNotificationRoute({ type: 'SWAP_RECEIVED' }, 'Worker')).toBe('/my-shifts');
+    expect(getNotificationRoute({ type: 'SWAP_DECLINED_BY_PEER' }, 'Worker')).toBe('/my-shifts');
+    expect(getNotificationRoute({ type: 'REQUEST_APPROVED' }, 'Worker')).toBe('/my-shifts');
+    expect(getNotificationRoute({ type: 'REQUEST_REJECTED'}, 'Worker')).toBe('/my-shifts');
+    expect(getNotificationRoute({ type: 'SCHEDULE_PUBLISHED'}, 'Worker')).toBe('/my-shifts');
+    expect(getNotificationRoute({ type: 'SHIFT_UPDATED'}, 'Worker')).toBe('/my-shifts');
+  });
+
+  it('sends managers and admins to their pages', () => {
+    expect(getNotificationRoute({ type: 'TIME_OFF_REQUESTED' }, 'Manager')).toBe('/requests');
+    expect(getNotificationRoute({ type: 'SWAP_PENDING_MANAGER' }, 'Manager')).toBe('/requests');
+    expect(getNotificationRoute({ type: 'TIME_OFF_REQUESTED'}, 'Admin')).toBe('/requests');
+    expect(getNotificationRoute({ type: 'SWAP_PENDING_MANAGER' }, 'Admin')).toBe('/requests');
+  });
+
+  it('falls back to the user\'s home page for unknown types', () => {
+    expect(getNotificationRoute({ type: 'UNRECOGNIZED' }, 'Worker')).toBe('/my-shifts');
+    expect(getNotificationRoute({ type: 'UNRECOGNIZED' }, 'Manager')).toBe('/workers');
+    expect(getNotificationRoute({ type: 'UNRECOGNIZED' }, 'Admin')).toBe('/workers');
   });
 });
 
