@@ -21,6 +21,7 @@ ScheduleSight is a decoupled, full-stack workforce scheduling and operations man
 
 ```text
 SE785ScheduleSight/
+├── documentation/           # Project deliverables (Master SRD, Server SDD, UML Diagrams, User Guide, QA Test Cases, Presentation)
 ├── scheduleClient/          # Active Frontend SPA (React 19, Vite 8, Material UI v9, Zustand)
 ├── server/                  # Backend REST & Socket.IO API (Node.js, Express 4, TypeScript, Mongoose 8)
 ├── client/                  # Legacy initial frontend scaffold (retained for posterity; inactive)
