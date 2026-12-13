@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Alert, CircularProgress } from "@mui/material";
+import { Alert, Box, CircularProgress, IconButton, Tooltip, Typography } from "@mui/material";
+import { FiChevronLeft, FiChevronRight } from "react-icons/fi";
 import { toast } from "react-toastify";
 
 import {
@@ -12,6 +13,7 @@ import {
 import "../../styles/schedules.css";
 import Layout from "../../components/Layout/Layout";
 import PageLoader from "../../components/common/PageLoader";
+import { getWeekRange } from "../../utils/workerHours";
 import { getErrorMessage } from "../../utils/getErrorMessage";
 import ShiftTimeFields from "../../components/common/ShiftTimeFields";
 import { EMPTY_SHIFT_TIMES, buildShiftTimes } from "../../utils/shiftTime"
@@ -21,9 +23,20 @@ const EMPTY_FORM = {
     ...EMPTY_SHIFT_TIMES,
 };
 
+const ACTIONABLE_STATUSES = new Set(["draft", "published", "in_progress"]);
+
+function formatUtcDate(iso) {
+    return new Date(iso).toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+        timeZone: "UTC",
+    });
+}
+
 function Schedules() {
     const navigate = useNavigate();
     const [shifts, setShifts] = useState([]);
+    const [weekOffset, setWeekOffset] = useState(0);
 
     const [isModalOpen, setIsModalOpen] = useState(false);
 
@@ -37,30 +50,49 @@ function Schedules() {
     const [reloadKey, setReloadKey] = useState(0);
     const reload = () => setReloadKey((k) => k + 1);
 
+    const { start: weekStart, end: weekEnd } = getWeekRange(weekOffset);
+    const weekLabel = `${formatUtcDate(weekStart)} - ${formatUtcDate(weekEnd)}`;
+    const weekTitle =
+        weekOffset === 0
+            ? "This week"
+            : weekOffset === -1
+              ? "Last week"
+              : weekOffset === 1
+                ? "Next week"
+                : "Week of";
+
     // --- load the next 30 days of shifts (again whenever reload() is called) ---
     useEffect(() => {
+        let cancelled = false;
+
         async function loadShifts() {
             setLoading(true);
             setError(null);
             try {
-                const start = new Date();
-                start.setHours(0, 0, 0, 0);
+                const { start, end } = getWeekRange(weekOffset);
+                const response = await getShifts(start, end);
+                if (cancelled) return;
 
-                const end = new Date();
-                end.setDate(end.getDate() + 30);
+                const activeShifts = (response || [])
+                    .filter((shift) => ACTIONABLE_STATUSES.has(shift.status))
+                    .sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt));
 
-                const response = await getShifts(start.toISOString(), end.toISOString());
-                response.sort((a, b) => new Date(b.startsAt) - new Date(a.startsAt));
-                setShifts(response || []);
+                setShifts(activeShifts);
             } catch (err) {
                 console.error(err);
-                setError(getErrorMessage(err, "Couldn't load shifts."));
+                if (!cancelled) {
+                    setError(getErrorMessage(err, "Couldn't load shifts."));
+                }
             } finally {
-                setLoading(false);
+                if (!cancelled) setLoading(false);
             }
         }
         loadShifts();
-    }, [reloadKey]);
+
+        return () => {
+            cancelled = true;
+        };
+    }, [weekOffset, reloadKey]);
 
     const resetForm = () => {
         setFormData(EMPTY_FORM);
@@ -103,15 +135,48 @@ function Schedules() {
                         Schedules
                     </h1>
 
-                <button
-                    className="primary-btn"
-                    onClick={() =>
-                        setIsModalOpen(true)
-                    }
-                >
-                    + Create Shift
-                </button>
-            </div>
+                    <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
+                        <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
+                            <Tooltip title="Previous week">
+                                <IconButton size="small" onClick={() => setWeekOffset((w) => w - 1)}>
+                                    <FiChevronLeft />
+                                </IconButton>
+                            </Tooltip>
+
+                            <Box sx={{ textAlign: "center", minWidth: 130 }}>
+                                <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                                    {weekTitle}
+                                </Typography>
+                                <Typography variant="caption" color="text.secondary">
+                                    {weekLabel}
+                                </Typography>
+                            </Box>
+
+                            <Tooltip title="Next week">
+                                <IconButton size="small" onClick={() => setWeekOffset((w) => w + 1)}>
+                                    <FiChevronRight />
+                                </IconButton>
+                            </Tooltip>
+
+                            {weekOffset !== 0 && (
+                                <button
+                                    type="button"
+                                    className="secondary-btn"
+                                    onClick={() => setWeekOffset(0)}
+                                >
+                                    Today
+                                </button>
+                            )}
+                        </Box>
+
+                        <button
+                            className="primary-btn"
+                            onClick={() => setIsModalOpen(true)}
+                        >
+                            + Create Shift
+                        </button>
+                    </Box>
+                </div>
 
             {loading && <PageLoader />}
             {!loading && error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
@@ -182,7 +247,7 @@ function Schedules() {
                             </td>
 
                             <td style={{ textTransform: "capitalize" }}>
-                                {shift.status}
+                                {shift.status.replace("_", " ")}
                             </td>
                             <td>
                                 {shift.workstationAssignments?.map(
@@ -250,7 +315,7 @@ function Schedules() {
                     {shifts.length === 0 && (
                         <tr>
                             <td colSpan={6} style={{ textAlign: "center" }}>
-                                No shifts in the next 30 days. Click "+ Create Shift" to add one.
+                                No active (draft, published, or in-progress) shifts for this week. Click "+ Create Shift" to add one.
                             </td>
                         </tr>
                     )}

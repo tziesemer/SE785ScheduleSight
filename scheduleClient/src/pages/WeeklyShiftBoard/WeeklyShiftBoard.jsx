@@ -1,6 +1,13 @@
 import { useEffect, useState } from "react";
 
 import dayjs from "dayjs";
+// Configure dayjs to start the week on Monday. Added by Z McMahon 13 Dec 2026
+import updateLocale from "dayjs/plugin/updateLocale";
+
+dayjs.extend(updateLocale);
+dayjs.updateLocale("en", {
+  weekStart: 1,
+});
 
 import Layout from "../../components/Layout/Layout";
 

@@ -33,11 +33,13 @@
   background: #f8fafc;
   text-align: left;
   padding: 16px;
+  border-bottom: 2px solid #cbd5e1;
 }
 
 .schedule-table td {
   padding: 16px;
-  border-top: 1px solid #e5e7eb;
+  border-bottom: 1px solid #cbd5e1;
+  vertical-align: top;
 }
 
 .modal-overlay {
