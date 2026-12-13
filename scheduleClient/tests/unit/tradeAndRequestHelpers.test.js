@@ -1,3 +1,12 @@
+/**
+ * @fileoverview Unit tests for trade and request helper functions, ensuring correct behavior of shift eligibility and request descriptions.
+ * @module tests/unit/tradeAndRequestHelpers.test.js
+ * @author Thomas Z McMahon <tz19453n@pace.edu>
+ * @version 0.1
+ */
+
+
+
 import { describe, it, expect, vi } from 'vitest';
 import { shiftsOverlap, getTradableShifts } from '../../src/pages/MyShifts/tradeEligibility';
 import { describeSlot, describeRequest, loadShiftsForRequests } from '../../src/utils/requestDetails';
